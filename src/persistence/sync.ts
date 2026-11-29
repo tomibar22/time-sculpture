@@ -45,6 +45,12 @@ interface Saved {
   code: string;
   rev: number;
   at?: number;
+  /**
+   * This device has read the whole server once since folders came in. A version from before
+   * them stepped past the folder rows without keeping them, so the first round after the update
+   * reads everything again (pieces already here are skipped by their dates).
+   */
+  shelf?: 1;
 }
 
 /** Waiting to be sent: id → its date and whether it was deleted. */
@@ -240,9 +246,9 @@ async function round(): Promise<void> {
   try {
     await saveNow(); // an edit still waiting is part of what is sent
     await push(saved.code);
-    const rev = await pull(saved.code, saved.rev);
+    const rev = await pull(saved.code, saved.shelf ? saved.rev : 0);
     const at = Date.now();
-    if (read<Saved>(KEY)) write(KEY, { ...saved, rev, at });
+    if (read<Saved>(KEY)) write(KEY, { ...saved, rev, at, shelf: 1 });
     setState({ on: true, status: 'idle', at });
   } catch (e) {
     const code = e instanceof SyncError ? e.code : 'network';
