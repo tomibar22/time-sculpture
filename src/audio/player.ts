@@ -240,7 +240,7 @@ function schedule(): void {
       playClick(next, click, ui.ticks, ui.click || ui.stage || hush);
     const dur = span(ev.t0, ev.t1);
     if (ev.onset && sound === 'all' && !hush && !muted && !silent1)
-      playGroup(next, ev.onset.n, dur * ev.onset.n);
+      playGroup(next, ev.onset.n, dur * ev.onset.n, 1, !!doc.accents?.[ev.onset.id]);
     const cyc = !ui.stage && ui.clickPat.on ? barsHeard % ui.clickPat.bars.length : -1;
     const phase = barsHeard - (barMap(doc.meter).barOf[ev.beat] ?? 0);
     queue.push({ t: next, T0: ev.t0, T1: ev.t1, dur, hush, bar: cyc, phase });

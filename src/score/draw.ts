@@ -427,7 +427,17 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
           }
         } else {
           const col = tileColor(x.n, doc.colors?.[x.id]);
+          const boom = !!doc.accents?.[x.id];
           c.fillStyle = col;
+          if (boom && !s.noClear) {
+            // an accent ("boom") glows a little in its own colour, as if struck
+            c.save();
+            c.shadowColor = col;
+            c.shadowBlur = 12;
+            rr(c, X, ty + 2, W, L.tileH - 4, 9);
+            c.fill();
+            c.restore();
+          }
           rr(c, X, ty + 2, W, L.tileH - 4, 9);
           c.fill();
           if (!s.noClear && W > 6) {
@@ -452,6 +462,8 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
             }
           }
         }
+        if (x.kind === 'sound' && doc.accents?.[x.id])
+          drawAccent(c, x.n, doc.colors?.[x.id], X, W, ty, seg.first);
         if (selected) {
           c.strokeStyle = P.sel;
           c.lineWidth = 3;
@@ -483,7 +495,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
         if (W > 15 && (x.kind !== 'rest' || showRestNumber) && !chordAlone) {
           c.fillStyle = x.kind === 'rest' ? P.muted : inkFor(tileColor(x.n, doc.colors?.[x.id]));
           c.globalAlpha = seg.first ? 1 : 0.6;
-          c.font = `600 ${W > 26 ? 16 : 12}px ${MONO}`;
+          c.font = `${x.kind === 'sound' && doc.accents?.[x.id] ? 800 : 600} ${W > 26 ? 16 : 12}px ${MONO}`;
           c.textAlign = 'left';
           c.textBaseline = 'middle';
           // a start-repeat sign over the tile's beginning (inside a row; at a row's start it
@@ -1164,4 +1176,42 @@ function drawChord(
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText(t, x + w / 2, y + h / 2 + 0.5);
+}
+
+/**
+ * An accented tile ("boom"): the notation's accent wedge ">" in the top right corner of its
+ * first part, and a weight along its foot, in the tile's ink (with the glow drawn under it).
+ */
+function drawAccent(
+  c: CanvasRenderingContext2D,
+  n: number,
+  own: string | undefined,
+  X: number,
+  W: number,
+  ty: number,
+  first: boolean,
+): void {
+  const ink = inkFor(tileColor(n, own));
+  c.save();
+  c.strokeStyle = ink;
+  c.fillStyle = ink;
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  if (W > 14) {
+    c.globalAlpha = 0.7;
+    rr(c, X + 6, ty + L.tileH - 10, W - 12, 3.5, 1.75);
+    c.fill();
+  }
+  if (first && W > 30) {
+    c.globalAlpha = 0.9;
+    const r = X + W - 9;
+    const m = ty + 15;
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(r - 10, m - 5);
+    c.lineTo(r, m);
+    c.lineTo(r - 10, m + 5);
+    c.stroke();
+  }
+  c.restore();
 }

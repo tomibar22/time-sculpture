@@ -438,3 +438,35 @@ export function carryColors(prev: Doc, next: Doc): Doc {
   if (next.colors && n === Object.keys(next.colors).length) return next;
   return withColors(next, colors);
 }
+
+/* ------------------------------------------------------------------ accents */
+
+/** Accent sounding groups (on) or take their accent away (an empty map, not none, when none is left). */
+export function setAccents(doc: Doc, ids: readonly ItemId[], on: boolean): Doc {
+  const accents: Record<ItemId, true> = { ...(doc.accents ?? {}) };
+  let changed = false;
+  for (const id of ids) {
+    const x = doc.items.find((i) => i.id === id);
+    if (!x || x.kind !== 'sound') continue;
+    if (on && !accents[id]) {
+      accents[id] = true;
+      changed = true;
+    } else if (!on && accents[id]) {
+      delete accents[id];
+      changed = true;
+    }
+  }
+  return changed ? { ...doc, accents } : doc;
+}
+
+export const isAccented = (doc: Doc, id: ItemId) => !!doc.accents?.[id];
+
+/** Accents are carried over an edit like chords (`carryChords`). */
+export function carryAccents(prev: Doc, next: Doc): Doc {
+  const src = next.accents ?? prev.accents;
+  if (!src) return next;
+  const accents: Record<ItemId, true> = {};
+  for (const x of next.items) if (x.kind === 'sound' && src[x.id]) accents[x.id] = true;
+  if (next.accents && Object.keys(accents).length === Object.keys(next.accents).length) return next;
+  return { ...next, accents };
+}

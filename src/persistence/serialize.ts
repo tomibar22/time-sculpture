@@ -39,6 +39,8 @@ export interface FileGroup {
   chord?: string;
   /** A colour of the tile's own ("#rrggbb"), over its size's colour. */
   color?: string;
+  /** An accented stroke ("boom"). */
+  accent?: boolean;
 }
 
 /** A sounding group in time, derived for other programs (ignored when reading). */
@@ -134,6 +136,7 @@ export function toSaved(
           pulses: x.n,
           ...(doc.chords?.[x.id] ? { chord: doc.chords[x.id] } : {}),
           ...(doc.colors?.[x.id] ? { color: doc.colors[x.id] } : {}),
+          ...(doc.accents?.[x.id] ? { accent: true } : {}),
         };
   const piece: SavedPiece = {
     format: 'time-sculpture',
@@ -287,12 +290,14 @@ export function fromSaved(raw: unknown): Parsed {
   let next = 1;
   const chords: Record<string, string> = {};
   const colors: Record<string, string> = {};
+  const accents: Record<string, true> = {};
   const toItem = (g: unknown): Item => {
     const x = g as Partial<FileGroup> | null;
     const id = `g${next++}`;
     if (!x?.rest && typeof x?.chord === 'string' && x.chord.trim())
       chords[id] = x.chord.trim().slice(0, MAX_CHORD);
     if (!x?.rest && isTileColor(x?.color)) colors[id] = x.color.toLowerCase();
+    if (!x?.rest && x?.accent === true) accents[id] = true;
     return group(id, Number(x?.pulses), x?.rest ? 'rest' : 'sound');
   };
   const start = Array.isArray(p.start) ? p.start.map(toItem) : [];
@@ -324,13 +329,15 @@ export function fromSaved(raw: unknown): Parsed {
   );
   const hasChords = Object.keys(chords).length > 0;
   const hasColors = Object.keys(colors).length > 0;
-  return hasChords || hasColors
+  const hasAccents = Object.keys(accents).length > 0;
+  return hasChords || hasColors || hasAccents
     ? {
         ...parsed,
         doc: {
           ...parsed.doc,
           ...(hasChords ? { chords } : {}),
           ...(hasColors ? { colors } : {}),
+          ...(hasAccents ? { accents } : {}),
         },
       }
     : parsed;

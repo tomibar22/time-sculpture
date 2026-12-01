@@ -80,11 +80,12 @@ export function run(result: OpResult, opts: RunOpts): boolean {
   // silences side by side become one stretch of empty time
   const joined = E.joinRests(result.doc);
   const next =
-    joined !== result.doc && (result.doc.chords || result.doc.colors)
+    joined !== result.doc && (result.doc.chords || result.doc.colors || result.doc.accents)
       ? {
           ...joined,
           ...(result.doc.chords ? { chords: result.doc.chords } : {}),
           ...(result.doc.colors ? { colors: result.doc.colors } : {}),
+          ...(result.doc.accents ? { accents: result.doc.accents } : {}),
         }
       : joined;
   useDocStore.getState().commit(next, opts.label);
@@ -345,10 +346,16 @@ export function duplicateSelection(): void {
       return c ? [[id, c]] : [];
     }),
   );
+  const marks = Object.fromEntries(
+    r0.report.created.flatMap((id, i) =>
+      base.accents?.[from[i] ?? ''] ? [[id, true as const]] : [],
+    ),
+  );
   const r = {
     ...r0,
     doc: {
       ...r0.doc,
+      ...(Object.keys(marks).length ? { accents: { ...(base.accents ?? {}), ...marks } } : {}),
       ...(Object.keys(copied).length ? { chords: { ...(base.chords ?? {}), ...copied } } : {}),
       ...(Object.keys(paints).length ? { colors: { ...(base.colors ?? {}), ...paints } } : {}),
     },

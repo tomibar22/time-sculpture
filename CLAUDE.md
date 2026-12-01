@@ -658,7 +658,7 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   D duplicate · Z undo · Y or ⇧⌘Z redo · ⌘A / ⇧A select all · Esc clear · 1–9 type · ⌘C/X/V ·
   ⌥←/→ trim end · ⌥⇧←/→ trim start · B brush · Enter line break · P phrase mark · T modulate ·
   [ ] repeat signs · V ending · +/− on an end sign: times · F stage · G total · ⇧P name mark ·
-  H random tile colour · ⇧H its size's colour.
+  H random tile colour · ⇧H its size's colour · E accent.
 - Toasts for anything non-obvious, with Undo: a small pill (0.8rem), 1.5 s, or 3 s with a button
   (user request: they were too big and stayed too long); the button keeps a ≥ 44 px hit area. aria-live announcements. Touch targets ≥ 44 px.
 - Pointer Events; `touch-action: pan-y` on the canvas (a vertical swipe scrolls the page and
@@ -853,6 +853,15 @@ swatches (6 columns, the tiles' current colour pressed), "More colours" (the oth
 "Any colour…" (`<input type="color">`), Random, Size colour; each pick is applied at once (one
 undo step), Done closes. "Colour…" in the tile bar's More and the tile menu, key **⌥H**. Its
 `onClose` ignores a late close event when it is open again (as ChordDialog's).
+**Accents ("boom", user request: the stroke a phrase arrives on, like a tihai's last):**
+`doc.accents {groupId: true}` (engine/doc.ts `setAccents`, `isAccented`; carried by the store's
+commit like chords: `carryAccents`; `run()` keeps them past `joinRests`; Duplicate copies them).
+Drawn (`drawAccent` in draw.ts): a glow in the tile's own colour, the accent wedge ">" top right
+and a weight along the tile's foot, both in its ink; the number bolder. Heard: `playGroup(…,
+accent)` a little louder with a deep falling drum under it. UI: "Accent" (pressed when on) in
+the tile bar's main row, "Accent (boom)" / "Take the accent away" in the tile menu, key **E**
+(state/accents.ts `toggleAccent`, targets as `colorTargets`). File `FileGroup.accent`; MusicXML
+`<accent/>` on the first note; MIDI velocity 124.
 Fonts: Bricolage Grotesque (display), Atkinson Hyperlegible (body), IBM Plex Mono (numbers).
 Tile text colour is picked per size colour by contrast (`inkFor`). Light --land/--warn and size 5
 were darkened from the prototype to meet WCAG AA for text.

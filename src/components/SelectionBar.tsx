@@ -47,6 +47,7 @@ import {
 import { openFill } from '../state/fill';
 import { chordTarget, openChord } from '../state/chords';
 import { hasOwnColor, openColor, randomColor, resetColor } from '../state/tileColors';
+import { toggleAccent } from '../state/accents';
 import { cancelSwap, swapNow, swapStep } from '../state/swap';
 import { useDocStore, useUiStore } from '../state/store';
 import { ChevronIcon, CloseIcon, TrashIcon } from './Icons';
@@ -174,6 +175,16 @@ export function SelectionBar() {
         >
           Vary…
         </button>
+        {sel.some((x) => x.kind === 'sound') && (
+          <button
+            type="button"
+            aria-pressed={sel.filter((x) => x.kind === 'sound').every((x) => !!doc.accents?.[x.id])}
+            title="Accent: the stroke the phrase arrives on, drawn and heard heavier (E)"
+            onClick={toggleAccent}
+          >
+            Accent
+          </button>
+        )}
         <MoreToggle />
         {more && (
           <>

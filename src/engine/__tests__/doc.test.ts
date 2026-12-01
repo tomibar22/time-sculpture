@@ -83,3 +83,21 @@ describe('joinRests', () => {
     expect(e.items.map((x) => x.kind)).toEqual(['space']);
   });
 });
+
+describe('accents', () => {
+  it('are set on sounding groups only, toggled off, and carried over an edit', async () => {
+    const { setAccents, carryAccents, isAccented } = await import('../doc');
+    const { split } = await import('../ops/items');
+    const d = docFrom(makeMeter(4, 1, 4), [[2], 3, 4, '|']);
+    const a = setAccents(d, ['g1', 'g2'], true);
+    expect(isAccented(a, 'g1')).toBe(false); // a silence is never accented
+    expect(isAccented(a, 'g2')).toBe(true);
+    expect(setAccents(a, ['g2'], true)).toBe(a);
+    const r = split(a, ['g2']);
+    const carried = carryAccents(a, r.doc);
+    expect(isAccented(carried, 'g2')).toBe(true); // the head keeps it
+    const off = setAccents(a, ['g2'], false);
+    expect(off.accents).toEqual({});
+    expect(carryAccents(off, r.doc).accents).toEqual({});
+  });
+});

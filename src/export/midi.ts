@@ -69,11 +69,16 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
   };
 
   // the sounding groups in written time
-  const sounds: { t0: number; t1: number; n: number }[] = [];
+  const sounds: { t0: number; t1: number; n: number; boom: boolean }[] = [];
   let k = 0;
   for (const x of doc.items) {
     if (!isSpace(x) && x.kind === 'sound')
-      sounds.push({ t0: grid.times[k]!, t1: grid.times[k + x.n]!, n: x.n });
+      sounds.push({
+        t0: grid.times[k]!,
+        t1: grid.times[k + x.n]!,
+        n: x.n,
+        boom: !!doc.accents?.[x.id],
+      });
     k += x.n;
   }
 
@@ -96,7 +101,7 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
       const on = tick(out + s.t0 - span.a);
       const off = Math.max(on + 1, tick(out + Math.min(s.t1, span.b) - span.a) - 8);
       const note = noteOf(pitchForSize(s.n));
-      evs.push({ tick: on, rank: 2, bytes: [0x90, note, 96] });
+      evs.push({ tick: on, rank: 2, bytes: [0x90, note, s.boom ? 124 : 96] });
       evs.push({ tick: off, rank: 1, bytes: [0x80, note, 0] });
     }
     out += span.b - span.a;

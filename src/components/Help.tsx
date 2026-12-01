@@ -479,6 +479,13 @@ export function Help() {
                   </dt>
                   <dd>a chord over the tile (Enter or Tab goes on to the next tile)</dd>
                   <dt>
+                    <kbd>E</kbd>
+                  </dt>
+                  <dd>
+                    accent the tile (&ldquo;boom&rdquo;: the stroke a phrase arrives on), or take it
+                    away
+                  </dd>
+                  <dt>
                     <kbd>⌥H</kbd> · <kbd>H</kbd> · <kbd>⇧H</kbd>
                   </dt>
                   <dd>

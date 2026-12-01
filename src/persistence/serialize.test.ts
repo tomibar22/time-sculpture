@@ -14,6 +14,7 @@ import {
   toggleDoubleBar,
   setChord,
   setColors,
+  setAccents,
 } from '../engine';
 import { decodeShare, encodeShare, fromSaved, toSaved } from './serialize';
 
@@ -201,5 +202,12 @@ describe('chords', () => {
     expect(saved.start[1]).toEqual({ pulses: 3, color: '#a1b2c3' });
     const back = fromSaved(JSON.parse(JSON.stringify(saved)));
     expect(back.doc.colors?.[back.doc.items[1]!.id]).toBe('#a1b2c3');
+  });
+  it('accents are saved on their groups and come back', () => {
+    const d = setAccents(doc, [doc.items[1]!.id], true);
+    const saved = toSaved(d, 'With an accent', settings);
+    expect(saved.start[1]).toEqual({ pulses: 3, accent: true });
+    const back = fromSaved(JSON.parse(JSON.stringify(saved)));
+    expect(back.doc.accents?.[back.doc.items[1]!.id]).toBe(true);
   });
 });

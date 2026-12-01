@@ -1,4 +1,5 @@
 import { toggleOutline } from '../state/outline';
+import { toggleAccent } from '../state/accents';
 import { useEffect } from 'react';
 import * as E from '../engine';
 import { togglePlayback } from '../audio/player';
@@ -264,6 +265,8 @@ export function useKeyboard() {
       if (k === 'a' && e.shiftKey) return void (e.preventDefault(), selectAll());
       if (k === 'c' && !mod && !e.shiftKey && !e.altKey)
         return void (e.preventDefault(), openChord());
+      if (k === 'e' && !mod && !e.altKey && !e.shiftKey)
+        return void (e.preventDefault(), toggleAccent());
       if (k === 'h' && !mod && !e.altKey)
         return void (e.preventDefault(), e.shiftKey ? resetColor() : randomColor());
       if (k === 'z') return void (e.preventDefault(), undo());

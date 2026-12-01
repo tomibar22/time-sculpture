@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import { CLICK_PATTERN, carryChords, carryColors, cleanClickPattern } from '../engine';
+import {
+  CLICK_PATTERN,
+  carryAccents,
+  carryChords,
+  carryColors,
+  cleanClickPattern,
+} from '../engine';
 import { DEFAULT_PALETTE, isPaletteId, setTilePalette } from '../score/colors';
 import type {
   ClickPattern,
@@ -257,7 +263,7 @@ export const useDocStore = create<DocState>((set, get) => ({
   commit: (doc0, label) => {
     const s = get();
     if (doc0 === s.doc) return;
-    const doc = carryColors(s.doc, carryChords(s.doc, doc0));
+    const doc = carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0)));
     set({
       doc,
       past: [...s.past.slice(-(HISTORY_LIMIT - 1)), s.doc],

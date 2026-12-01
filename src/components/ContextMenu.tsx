@@ -44,6 +44,7 @@ import {
 import { openFill } from '../state/fill';
 import { chordTarget, openChord } from '../state/chords';
 import { hasOwnColor, openColor, randomColor, resetColor } from '../state/tileColors';
+import { accentedHere, toggleAccent } from '../state/accents';
 import { swapStep } from '../state/swap';
 import { useDocStore, useUiStore } from '../state/store';
 import type { ContextMenuState } from '../state/store';
@@ -253,6 +254,11 @@ function Menu({ menu }: { menu: ContextMenuState }) {
               label: E.chordOf(doc, chordTarget() ?? '') ? 'Change the chord…' : 'Chord…',
               hint: 'C',
               run: () => openChord(),
+            },
+            {
+              label: accentedHere() ? 'Take the accent away' : 'Accent (boom)',
+              hint: 'E',
+              run: toggleAccent,
             },
             { label: 'Colour…', hint: '⌥H', run: openColor },
             { label: 'Random colour', hint: 'H', run: randomColor },

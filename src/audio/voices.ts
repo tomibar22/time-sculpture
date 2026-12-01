@@ -78,9 +78,15 @@ function woodblock(t: number, f: number, gain: number): void {
  * the stroke is the breath of the skin (noise). `seconds` is how long the group lasts: long
  * groups ring a little longer.
  */
-export function playGroup(t: number, n: number, seconds = 0.3, level = 1): void {
+export function playGroup(t: number, n: number, seconds = 0.3, level = 1, accent = false): void {
   level *= vol('drum');
   if (level <= 0) return;
+  if (accent) {
+    // an accent ("boom"): the stroke a little louder, with a deep drum under it that falls
+    level *= 1.35;
+    tone(t, 'sine', 120, 0.42 * level, 0.55, 46);
+    noise(t, 240, 1.2, 0.12 * level, 0.18);
+  }
   // 0 for a group of 1 … 1 for 16 and longer; the small sizes (the common ones) are spread widest
   const x = Math.log(Math.min(16, Math.max(1, n))) / Math.log(16);
   const f = 290 * Math.pow(78 / 290, x);

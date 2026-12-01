@@ -147,6 +147,11 @@ export interface Doc {
    * Carried like chords by the store's commit (`carryColors`).
    */
   readonly colors?: Readonly<Record<ItemId, string>>;
+  /**
+   * Accented sounding groups ("boom": the stroke a phrase arrives on, like the last of a
+   * tihai), by group id. Carried like chords by the store's commit (`carryAccents`).
+   */
+  readonly accents?: Readonly<Record<ItemId, true>>;
 }
 
 export type FailReason =

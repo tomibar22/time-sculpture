@@ -49,6 +49,8 @@ interface Piece {
   tieOut: boolean;
   /** The chord symbol written over the group, on its first note only. */
   chord?: string;
+  /** An accented group: an accent on its first note. */
+  accent?: boolean;
 }
 
 /** A chord symbol as MusicXML: root + free text when it starts with a note name, else words. */
@@ -113,6 +115,7 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
           tieIn: snd && (pi > 0 || !first),
           tieOut: snd && (pi < parts.length - 1 || !last),
           chord: snd && first && pi === 0 ? chordOf(doc, doc.items[it]!.id) : undefined,
+          accent: snd && first && pi === 0 && !!doc.accents?.[doc.items[it]!.id],
         }),
       );
       j0 = j1;
@@ -137,6 +140,7 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
     if (p.tieOut) notations.push('<tied type="start"/>');
     if (tuplet === 'start' || tuplet === 'both') notations.push('<tuplet type="start"/>');
     if (tuplet === 'stop' || tuplet === 'both') notations.push('<tuplet type="stop"/>');
+    if (p.accent) notations.push('<articulations><accent/></articulations>');
     return [
       p.chord ? harmony(p.chord) : '',
       '      <note>',
