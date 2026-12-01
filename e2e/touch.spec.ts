@@ -38,14 +38,14 @@ test('select first, then move: a tap selects a group, a drag on it moves it', as
   await f.tap(at(s, P(3.5)));
   await expect(page.getByTestId('selname')).toContainText('Group 3');
   s = await score(page);
-  await f.swipe([at(s, P(3.5)), at(s, P(4.5))]);
-  await expectSeq(page, '(3) 3 2 2 │ 3 (1) 3 2 4');
+  await f.swipe([at(s, P(3.5)), at(s, P(13.5))]);
+  await expectSeq(page, '(5) 3 2 (2) 3 │ 3 (1) 3 2 4');
   // a double tap with two fingers undoes, with three it redoes
   s = await score(page);
   await f.doubleTap({ x: s.x + 60, y: s.y + 160 }, 2);
   await expectSeq(page, DEFAULT_SEQ);
   await f.doubleTap({ x: s.x + 60, y: s.y + 160 }, 3);
-  await expectSeq(page, '(3) 3 2 2 │ 3 (1) 3 2 4');
+  await expectSeq(page, '(5) 3 2 (2) 3 │ 3 (1) 3 2 4');
 });
 
 test('a finger held on a group picks it up: the drag moves it', async ({ page, hasTouch }) => {

@@ -66,14 +66,15 @@ export function Help() {
           <details className="help-topic">
             <summary>Move</summary>
             <p>
-              With <b>Pulse</b> or <b>Beat</b>, a dragged group (or a run of selected groups) slides
-              along the grid in those steps. Whatever it runs into gives way: open space and
-              silences shrink, sounding groups are shortened, and the time it leaves behind becomes
-              silence. With <b>Place</b>, dragging reorders groups instead and the others make room.
-              The arrow keys follow the same choice. Several selected groups move together, even
-              when they are not neighbours. Drag a group that is already selected (select it first),
-              or by touch hold a finger on any group until it is picked up and drag on; drag from
-              inside a selected range to move the groups in it.
+              With <b>Pulse</b> or <b>Beat</b>, a dragged group (or the selected groups) is picked
+              up whole and put down on the grid, in those steps: into empty time, where nothing else
+              moves, or in between two groups once its middle passes a neighbour&rsquo;s middle, and
+              then the groups on one side step aside into the nearest empty time. Nothing is
+              shortened or covered; the time it leaves behind becomes empty. The arrow keys move it
+              into empty time, or over the group right next to it (the two change places). With{' '}
+              <b>Place</b>, dragging reorders groups and everything closes up. Drag a group that is
+              already selected (select it first), or by touch hold a finger on any group until it is
+              picked up and drag on; drag from inside a selected range to move the groups in it.
             </p>
           </details>
           <details className="help-topic">

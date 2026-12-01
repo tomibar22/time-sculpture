@@ -99,11 +99,11 @@ test('a finger held on a group opens its menu; dragging on moves the group inste
   );
   await page.getByRole('button', { name: 'Done, clear the selection' }).tap();
 
-  // held, then dragged: the menu goes away and the group moves two pulses (over its neighbour)
+  // held, then dragged: the menu goes away and the group moves into the open space
   s = await score(page);
-  await f.swipe([at(s, P(3.5)), at(s, P(5.5))], 650);
+  await f.swipe([at(s, P(3.5)), at(s, P(17.5))], 650);
   await expect(menu(page)).toHaveCount(0);
-  await expectSeq(page, '(4) 3 1 2 │ 3 (1) 3 2 4');
+  await expectSeq(page, '(5) 3 2 │ 3 3 (1) 3 2 4');
 
   // held on empty time: the caret's menu; by touch a bar is removed on the second tap
   s = await score(page);

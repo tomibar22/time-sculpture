@@ -48,22 +48,41 @@ test('a drag over a group that is not selected selects a range; it never moves i
   await expectSeq(page, DEFAULT_SEQ);
 });
 
-test('slide by pulse: select, then drag; the next sound is shortened', async ({ page }) => {
+test('a dragged group is put down whole: into empty time, or in between two others', async ({
+  page,
+}) => {
   const s = await score(page);
   await tap(page, at(s, P(3.5)));
   await page.waitForTimeout(400); // not a double click
+  // a pulse onto its neighbour: nothing is overwritten, it stays
   await drag(page, at(s, P(3.5)), at(s, P(4.5)));
-  await expectSeq(page, '(3) 3 2 2 │ 3 (1) 3 2 4');
-  await expect(page.getByTestId('toast')).toContainText('shortened');
+  await expectSeq(page, DEFAULT_SEQ);
+  // into the open space: it goes there whole, nothing else moves
+  await drag(page, at(s, P(3.5)), at(s, P(13.5)));
+  await expectSeq(page, '(5) 3 2 (2) 3 │ 3 (1) 3 2 4');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expectSeq(page, DEFAULT_SEQ);
+  // the 2 dragged back past the middle of the 3 before it: it goes in between the two 3s
+  await tap(page, at(s, P(9)));
+  await page.waitForTimeout(400);
+  await drag(page, at(s, P(9)), at(s, P(5)));
+  await expectSeq(page, '(2) 3 2 3 │ 3 (1) 3 2 4');
 });
 
-test('slide by beat with the arrow keys', async ({ page }) => {
+test('arrow keys: into empty time by a beat, or over a neighbour', async ({ page }) => {
   await openSetup(page);
   await page.getByRole('button', { name: 'Beat', exact: true }).click();
   const s = await score(page);
   await tap(page, at(s, P(3.5)));
+  await page.keyboard.press('ArrowLeft');
+  await expectSeq(page, '3 (2) 3 2 │ 3 (1) 3 2 4');
   await page.keyboard.press('ArrowRight');
-  await expectSeq(page, '(4) 3 1 2 │ 3 (1) 3 2 4');
+  await expectSeq(page, '(2) 3 3 2 │ 3 (1) 3 2 4');
+  // a 3 right next to it: they change places
+  await page.keyboard.press('ArrowRight');
+  await expectSeq(page, '(2) 3 3 2 │ 3 (1) 3 2 4');
+  await page.keyboard.press('ArrowRight');
+  await expectSeq(page, '(2) 3 2 3 │ 3 (1) 3 2 4');
 });
 
 test('reorder in Place mode', async ({ page }) => {

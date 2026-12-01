@@ -403,18 +403,6 @@ export function removeSelection(): void {
 
 /* ------------------------------------------------------------------ moving */
 
-/** Feedback after a slide (shared by keys, buttons and drags). */
-export function reportSlide(r: Report, d: number): void {
-  const parts: string[] = [];
-  if (r.shortened.length) parts.push(`${plural(r.shortened.length, 'group')} shortened`);
-  if (r.covered.length) parts.push(`${plural(r.covered.length, 'group')} covered`);
-  if (r.created.length) parts.push('silence left behind');
-  const msg = `Moved ${plural(Math.abs(d), 'pulse')} ${d > 0 ? 'later' : 'earlier'}.`;
-  flash(r.shortened);
-  if (r.shortened.length || r.covered.length) toast(`${msg} ${parts.join(', ')}.`, { undo: true });
-  else announce(`${msg} ${parts.join(', ')}`);
-}
-
 export function moveSelection(dir: -1 | 1): void {
   const sel = selectedIds();
   if (!sel.length) return;
@@ -442,21 +430,26 @@ export function moveSelection(dir: -1 | 1): void {
     );
     return;
   }
-  // groups that are not neighbours move together, by the step of the one in front
-  const idx = E.selectedIndices(d0.items, sel);
-  const lead = dir > 0 ? idx[idx.length - 1]! : idx[0]!;
-  let run0 = [lead];
-  while (idx.includes(run0[0]! - 1)) run0 = [run0[0]! - 1, ...run0];
-  while (idx.includes(run0[run0.length - 1]! + 1)) run0.push(run0[run0.length - 1]! + 1);
-  const d = E.stepDelta(
-    d0,
-    run0.map((i) => d0.items[i]!.id),
-    dir,
-    mode,
-  );
-  if (!d) return sfx.nope();
-  const r = E.slideRuns(d0, sel, d);
-  if (run(r, { label: `slide ${d > 0 ? '+' : ''}${d}`, select: 'keep' })) reportSlide(r.report, d);
+  // one pulse (or to the next beat line) into empty time; next to a group it hops over it
+  let step = 1;
+  if (mode === 'beat') {
+    const s0 = E.blockStart(d0, sel);
+    if (s0 === null) return;
+    const grid = E.buildGrid(d0.meter);
+    const b = E.beatOfPulse(grid, s0);
+    const onBeat = grid.pre[b] === s0;
+    const nb = dir > 0 ? b + 1 : onBeat ? b - 1 : b;
+    step = Math.max(1, Math.abs(grid.pre[E.clamp(nb, 0, grid.NB)]! - s0));
+  }
+  const r = E.stepPlace(d0, sel, dir, step);
+  if (!run(r, { label: 'move', select: 'keep', quiet: true })) return sfx.nope();
+  reportPlace(r.report, sel);
+}
+
+/** Feedback after groups were put down somewhere else (drag or arrow keys). */
+export function reportPlace(r: Report, ids: readonly ItemId[]): void {
+  const others = r.moved.filter((id) => !ids.includes(id)).length;
+  announce(others ? `Moved. ${plural(others, 'group')} stepped aside to make room.` : 'Moved');
 }
 
 /* ------------------------------------------------------------------ meter */

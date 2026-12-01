@@ -50,7 +50,8 @@ src/engine/        pure TS, no React/DOM. Fully unit + property tested.
   playback.ts      nextPulse (walks beat-time), pitchForSize (pentatonic)
   ops/items.ts     add, split, merge, duplicate, remove, toggleKind, fills, clear
   ops/shape.ts     reshapeLine, stretchEdge, snap helpers
-  ops/move.ts      reorder (Place), slide (Pulse/Beat), stepDelta, clampSlide
+  ops/move.ts      reorder (Place), slide (unused by the UI), stepDelta, clampSlide
+  ops/place.ts     placeAt / stepPlace: drag and arrows put groups down whole (Pulse/Beat)
   ops/meter.ts     setSubdivision, resizeMeter
   ops/bars.ts      setBars (metre / bar patterns), insertBars, removeBars, setRowSize
   yati.ts          yati: a cell said 3 times, its main size changing around a mean (templateOf)
@@ -104,6 +105,15 @@ Report: `ok, reason?, moved, shortened, covered, created, removed, startsMoved, 
 - `stretchEdge(id, size)` — group touching the space grows into it / shrinks back.
 - `split` (ceil/floor), `merge` (contiguous ≥ 2; rest only if all rests), `duplicate` (needs room;
   copies go after the last selected), `remove`, `toggleKind` (any sound → all rest, else all sound).
+- **`placeAt(ids, s)` / `stepPlace(ids, dir, step)`** (ops/place.ts; the drag and the arrows in
+  Pulse / Beat mode, user request: dragging overwrote neighbours): the groups are picked up whole
+  and put down with their start at s. Like sorting a list, they go in after every other sound
+  whose middle their middle has passed; if the empty time there holds them they go as near s as
+  it allows and nothing moves, else one side's groups step aside into the nearest empty time
+  (fewer moved first, then nearer s). Sizes never change; the vacated time is empty; the open
+  space is the last empty stretch holding some of the old one. Arrows: a step into empty time,
+  or hop over the neighbour (the two swap). `slide` / `slideRuns` stay in the engine, unused by
+  the UI.
 - `reorderTo / reorderAtPulse / reorderStep` (Place): lift block, rest closes up (space grows),
   insert. Dropping inside the space attaches to the nearer side (`insertionIndex`).
 - `slide(ids, d)` contiguous block by d pulses (clamped to the piece). Ahead: space/rests/sounds
@@ -746,8 +756,8 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   locked, `autoScroll` scrolls the window near the top of the screen or the dock and calls
   `dragTo` again. All gesture logic lives in `dragTo(clientX, clientY)`.
 - "Select several" + a finger swept over tiles adds them (`paint` gesture).
-- Any selection slides together: `slideRuns` / `clampRuns` (engine/ops/move.ts) move every run
-  of neighbours by the same number of pulses, the run in front first; arrows use it too.
+- Moving a selection (drag or arrows) uses `placeAt` / `stepPlace` (see Operations): nothing is
+  overwritten.
 - **Undo / redo by touch** (`components/useTouchUndo.ts`, document level): double tap with two
   fingers = undo, with three = redo (not in dialogs, fields or on the stage).
 - e2e: `fingers(page)` (CDP touch events) and `knobAt` in helpers; `e2e/touch.spec.ts`.

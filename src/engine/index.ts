@@ -8,6 +8,7 @@ export * from './playback';
 export * from './ops/items';
 export * from './ops/shape';
 export * from './ops/move';
+export * from './ops/place';
 export * from './ops/meter';
 export * from './ops/edit';
 export * from './ops/range';

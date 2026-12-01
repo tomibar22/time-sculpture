@@ -3,7 +3,7 @@ import * as E from '../engine';
 import type { Doc, ItemId, OpResult } from '../engine';
 import { startPlayback, stopPlayback } from '../audio/player';
 import { ui as sfx } from '../audio/voices';
-import { announce, reportSlide, run, select, splitSelection, toast } from '../state/actions';
+import { announce, reportPlace, run, select, splitSelection, toast } from '../state/actions';
 import {
   setCaret,
   setRange,
@@ -1117,14 +1117,16 @@ export function Score() {
         ui().moveMode === 'beat'
           ? gridB.pre[E.clamp(Math.round(t), 0, gridB.NB)]!
           : E.nearestPulse(gridB, E.clamp(t, 0, gridB.NB));
-      const d = E.clampRuns(base, ids, target - s0);
+      // picked up as it is and put down there: into empty time, or in between two groups
+      // (the others step aside, nothing is shortened or covered); no room = it stays
+      const d = target - s0;
       if (d === gs.delta) return;
       gs.delta = d;
-      gs.result = d ? E.slideRuns(base, ids, d) : null;
+      gs.result = d ? E.placeAt(base, ids, target) : null;
       if (gs.result && !gs.result.report.ok) gs.result = null;
       setUi({ preview: gs.result?.doc ?? base });
       sfx.snap();
-      announce(`${d > 0 ? '+' : ''}${plural(d)}`);
+      if (gs.result) announce(`${d > 0 ? '+' : ''}${plural(d)}`);
       return;
     }
 
@@ -1178,15 +1180,19 @@ export function Score() {
     }
     if (gs.kind === 'slide') {
       clearDrag();
+      if (!cancelled && !gs.result && gs.delta) {
+        sfx.nope();
+        toast('No room there: it stays where it was.');
+      }
       if (cancelled || !gs.result) return;
       if (
         run(gs.result, {
-          label: `slide ${gs.delta > 0 ? '+' : ''}${gs.delta}`,
+          label: `move ${gs.delta > 0 ? '+' : ''}${gs.delta}`,
           select: gs.ids,
           sound: sfx.drop,
         })
       )
-        reportSlide(gs.result.report, gs.delta);
+        reportPlace(gs.result.report, gs.ids);
       return;
     }
     if (gs.kind === 'place') {
