@@ -462,8 +462,6 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
             }
           }
         }
-        if (x.kind === 'sound' && doc.accents?.[x.id])
-          drawAccent(c, x.n, doc.colors?.[x.id], X, W, ty, seg.first);
         if (selected) {
           c.strokeStyle = P.sel;
           c.lineWidth = 3;
@@ -515,6 +513,8 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
           c.globalAlpha = 1;
           numRight = lx + c.measureText(seg.first ? String(x.n) : `…${x.n}`).width;
         }
+        if (x.kind === 'sound' && doc.accents?.[x.id])
+          drawAccent(c, x.n, doc.colors?.[x.id], X, W, ty, seg.first, chord ? X + W : numRight);
         if (chord) drawChord(c, chord, chordAlone ? X + 3 : numRight + 6, X + W - 3, X + W / 2, ty);
         if (s.grips === x.id) {
           const drawGrip = (gx: number, on: boolean) => {
@@ -1179,8 +1179,10 @@ function drawChord(
 }
 
 /**
- * An accented tile ("boom"): the notation's accent wedge ">" in the top right corner of its
- * first part, and a weight along its foot, in the tile's ink (with the glow drawn under it).
+ * An accented tile ("boom"): the notation's accent wedge ">" on its first part, and a weight
+ * along its foot, in the tile's ink (with the glow drawn under it). The wedge stands in the top
+ * right corner when there is room beside the number (`numRight`), else small above the number,
+ * so a narrow tile never has it over its number.
  */
 function drawAccent(
   c: CanvasRenderingContext2D,
@@ -1190,6 +1192,7 @@ function drawAccent(
   W: number,
   ty: number,
   first: boolean,
+  numRight: number,
 ): void {
   const ink = inkFor(tileColor(n, own));
   c.save();
@@ -1202,16 +1205,22 @@ function drawAccent(
     rr(c, X + 6, ty + L.tileH - 10, W - 12, 3.5, 1.75);
     c.fill();
   }
-  if (first && W > 30) {
+  if (first && W > 10) {
     c.globalAlpha = 0.9;
-    const r = X + W - 9;
-    const m = ty + 15;
-    c.lineWidth = 2.4;
-    c.beginPath();
-    c.moveTo(r - 10, m - 5);
-    c.lineTo(r, m);
-    c.lineTo(r - 10, m + 5);
-    c.stroke();
+    const wedge = (r: number, m: number, w: number, h: number, lw: number) => {
+      c.lineWidth = lw;
+      c.beginPath();
+      c.moveTo(r - w, m - h);
+      c.lineTo(r, m);
+      c.lineTo(r - w, m + h);
+      c.stroke();
+    };
+    if (X + W - 9 - 10 >= numRight + 6) wedge(X + W - 9, ty + 15, 10, 5, 2.4);
+    else {
+      // small, above the number (the number stands in the middle of the tile's height)
+      const w = Math.min(7, W - 8);
+      wedge(X + W / 2 + w / 2, ty + 11, w, w / 2, 1.8);
+    }
   }
   c.restore();
 }
