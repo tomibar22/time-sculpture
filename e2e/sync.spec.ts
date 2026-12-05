@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Page } from '@playwright/test';
-import { expectSeq, ready } from './helpers';
+import { P, at, expectSeq, ready, score, tap } from './helpers';
 
 /**
  * Two devices (two browser contexts, separate storage) and a stand-in for /api/sync that keeps
@@ -190,6 +190,66 @@ test('folders, and the folder a piece is in, go to the other device', async ({ b
   await expect(folder).toContainText('1');
   await folder.click();
   await expect(list(b).getByRole('listitem')).toHaveCount(1);
+  await ctxA.close();
+  await ctxB.close();
+});
+
+test('chords written on one device are on the other, changed and taken away too', async ({
+  browser,
+}) => {
+  const serve = fakeServer();
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  await serve(ctxA);
+  await serve(ctxB);
+  const a = await device(ctxA);
+  const b = await device(ctxB);
+  const field = (p: Page) => p.getByRole('textbox', { name: 'Chord' });
+  const chordOn = async (p: Page) => {
+    const s = await score(p);
+    await tap(p, at(s, P(5)));
+    await p.keyboard.press('c');
+    await expect(field(p)).toBeVisible();
+  };
+
+  await a.getByLabel('Name of the composition').fill('With chords');
+  await a.getByLabel('Name of the composition').press('Enter');
+  await chordOn(a);
+  await field(a).fill('C-7(b6)');
+  await a.getByRole('button', { name: 'Save' }).click();
+  await a.waitForTimeout(600);
+  await join(a);
+  await expect(a.getByRole('button', { name: /^Sync between devices/ })).toContainText('synced');
+  await a.keyboard.press('Escape');
+
+  // B opens it: the chord is there
+  await join(b);
+  await list(b)
+    .getByRole('button', { name: /^With chords/ })
+    .click();
+  await chordOn(b);
+  await expect(field(b)).toHaveValue('C-7(b6)');
+
+  // B changes it; A, which has the piece open, takes it in
+  await field(b).fill('F7alt');
+  await b.getByRole('button', { name: 'Save' }).click();
+  await b.waitForTimeout(600);
+  await syncNow(b);
+  await syncNow(a);
+  await a.keyboard.press('Escape');
+  await chordOn(a);
+  await expect(field(a)).toHaveValue('F7alt');
+
+  // A takes it away; B loses it too
+  await field(a).fill('');
+  await a.getByRole('button', { name: 'Save' }).click();
+  await a.waitForTimeout(600);
+  await syncNow(a);
+  await b.keyboard.press('Escape');
+  await syncNow(b);
+  await b.keyboard.press('Escape');
+  await chordOn(b);
+  await expect(field(b)).toHaveValue('');
   await ctxA.close();
   await ctxB.close();
 });

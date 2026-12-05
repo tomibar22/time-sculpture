@@ -523,6 +523,8 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   ways: leaving pushes with `keepalive`), online, 1.5 s after a save, every 60 s on screen.
   `adopt` sets `lastSaved`, so opening a piece never bumps its date. e2e `sync.spec.ts` uses a
   fake server with the same rules. `/api/` is excluded from the SPA rewrite and the SW fallback.
+  **Chords, tile colours and accents sync with their piece** (they are part of its JSON: a chord
+  written, changed or removed on one device reaches the other; e2e `sync.spec.ts` checks chords).
   **Hearts (kept fills) sync too**: each is a row `m-3_3_2` (piece `{sizes}`) on the same table,
   so adding on one device and removing on another never undo each other (a removal is a
   tombstone). `noteMotif` (called by `toggleMotif`) queues it; `takeMotif` applies a row when it
