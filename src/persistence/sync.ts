@@ -3,6 +3,7 @@ import {
   isShelfKey,
   libraryIndex,
   loadPiece,
+  newId,
   loadShelf,
   placeKey,
   savePiece,
@@ -11,7 +12,7 @@ import {
 } from './library';
 import { newer, readFolder } from './shelf';
 import type { Shelf } from './shelf';
-import { openPieceNow, reloadOpen, removePiece, saveNow } from './session';
+import { currentSaved, openPieceNow, rekeyOpen, reloadOpen, removePiece, saveNow } from './session';
 import { fromSaved } from './serialize';
 import type { SavedPiece } from './serialize';
 import { toast } from '../state/actions';
@@ -125,6 +126,21 @@ async function call<T>(code: string, init: RequestInit & { query?: string } = {}
 
 const outbox = () => read<Outbox>(OUT) ?? {};
 
+/**
+ * Per piece, the server's version this device's copy grew from (its `updated`). Sent as `base`
+ * with every piece, so a version edited elsewhere meanwhile is never written over (api/sync.ts
+ * answers with a conflict and both versions are kept). Set when a piece comes in, when a send
+ * is accepted, and, for an edit, from the date the piece had before it.
+ */
+const BASE = 'time-sculpture/sync-base';
+const bases = () => read<Record<string, number>>(BASE) ?? {};
+function setBase(id: string, updated: number | undefined) {
+  const b = bases();
+  if (updated === undefined) delete b[id];
+  else b[id] = updated;
+  write(BASE, b);
+}
+
 /* ------------------------------------------------------------------ hearts (kept fills) */
 /**
  * Every fill kept with the heart is one row on the server (id "m-3_3_2", the piece is {sizes}),
@@ -163,8 +179,11 @@ function takeMotif(row: Row): boolean {
   return true;
 }
 
-function queue(id: string, updated: number, deleted: boolean) {
+function queue(id: string, updated: number, deleted: boolean, prev?: number) {
   if (!read<Saved>(KEY)) return;
+  // an edit grows from the version here before it (kept until the server has this one)
+  if (!deleted && !isShelfKey(id) && !isMotifId(id) && bases()[id] === undefined)
+    setBase(id, prev ?? 0);
   write(OUT, { ...outbox(), [id]: { updated, deleted } });
   later(500);
 }
@@ -288,9 +307,28 @@ async function push(code: string): Promise<void> {
       }
       const piece = o.deleted ? null : await loadPiece(id);
       if (!o.deleted && !piece) continue; // gone since: its delete is queued too
-      pieces.push({ id, name: piece?.title ?? '', updated: o.updated, deleted: o.deleted, piece });
+      const base = o.deleted ? undefined : bases()[id];
+      pieces.push({
+        id,
+        name: piece?.title ?? '',
+        updated: o.updated,
+        deleted: o.deleted,
+        piece,
+        ...(base !== undefined ? { base } : {}),
+      });
     }
-    await call(code, { method: 'POST', body: JSON.stringify({ pieces }) });
+    const res = await call<{ conflicts?: Row[] }>(code, {
+      method: 'POST',
+      body: JSON.stringify({ pieces }),
+    });
+    const apart = new Map((res.conflicts ?? []).map((r) => [r.id, r]));
+    for (const p of pieces) {
+      if (isShelfKey(p.id) || isMotifId(p.id)) continue;
+      const theirs = apart.get(p.id);
+      if (theirs) await keepBoth(theirs);
+      // the server has it now: what is edited next grows from it
+      else if (!p.deleted) setBase(p.id, p.updated);
+    }
     // sent: forget them, unless they changed again while on the way
     const now = outbox();
     for (const id of ids.slice(i, i + 50))
@@ -322,8 +360,18 @@ async function pull(code: string, rev: number): Promise<number> {
 async function take(row: Row, here: number | undefined): Promise<boolean> {
   if (isMotifId(row.id)) return takeMotif(row);
   const waiting = outbox()[row.id];
+  if (isShelfKey(row.id)) {
+    if (waiting && waiting.updated >= row.updated) return false;
+    return takeShelf(row);
+  }
+  const base = bases()[row.id];
+  if (waiting && !waiting.deleted && base !== undefined && row.updated > base) {
+    // edited here and elsewhere since this device last had it: keep both
+    if (row.updated === waiting.updated) return false;
+    await keepBoth(row);
+    return true;
+  }
   if (waiting && waiting.updated >= row.updated) return false; // ours is newer: it goes up next
-  if (isShelfKey(row.id)) return takeShelf(row);
   if (row.deleted) {
     if (here === undefined || here > row.updated) return false;
     await removePiece(row.id, { remote: true });
@@ -337,8 +385,41 @@ async function take(row: Row, here: number | undefined): Promise<boolean> {
     return false;
   }
   await savePiece(row.id, row.piece, { current: false, updated: row.updated, remote: true });
+  setBase(row.id, row.updated);
   if (reloadOpen(row.id, row.piece)) toast('Updated from another device');
   return true;
+}
+
+/**
+ * The same piece was changed here and on another device apart from each other. Nothing is
+ * thrown away: this device's version becomes a piece of its own ("… (2nd version)", in the
+ * same folder, still open if it was), and the other device's version takes the piece's place.
+ */
+async function keepBoth(theirs: Row): Promise<void> {
+  const id = theirs.id;
+  const open = useUiStore.getState().currentId === id;
+  if (open) await saveNow();
+  const mine = open ? currentSaved() : await loadPiece(id);
+  const out = outbox();
+  delete out[id];
+  write(OUT, out);
+  setBase(id, undefined);
+  if (mine) {
+    const nid = newId();
+    const title = `${mine.title} (2nd version)`;
+    const at = Date.now();
+    await savePiece(nid, { ...mine, title }, { current: open, updated: at });
+    const place = (await loadShelf()).places[id];
+    if (place) await writeShelf({ places: { [nid]: { folder: place.folder, updated: at } } });
+    if (open) rekeyOpen(nid, title, at);
+    toast(`Changed on two devices: both kept ("${title}" is this one)`);
+  }
+  if (theirs.deleted) await removePiece(id, { remote: true });
+  else if (theirs.piece) {
+    await savePiece(id, theirs.piece, { current: false, updated: theirs.updated, remote: true });
+    setBase(id, theirs.updated);
+  }
+  window.dispatchEvent(new Event(SYNCED));
 }
 
 /* ------------------------------------------------------------------ turning it on and off */
@@ -403,16 +484,21 @@ function leaving(): void {
   const open = saved && openPieceNow();
   if (!saved || !open || open.updated === undefined) return;
   const { id, piece, updated } = open;
+  const base = bases()[id];
+  // without a known base it waits for the round (a send without one could write over another's)
+  if (base === undefined) return;
   void call(saved.code, {
     method: 'POST',
-    body: JSON.stringify({ pieces: [{ id, name: piece.title, updated, deleted: false, piece }] }),
+    body: JSON.stringify({
+      pieces: [{ id, name: piece.title, updated, deleted: false, piece, base }],
+    }),
   }).catch(() => undefined);
 }
 
 export function startSync(): void {
   if (started) return;
   started = true;
-  setChangeListener((c) => queue(c.id, c.updated, c.deleted));
+  setChangeListener((c) => queue(c.id, c.updated, c.deleted, c.prev));
   // coming back: take in what the other devices did; leaving: send what was done here at once
   // (going from the iPhone to the iPad, the edit should already be there)
   document.addEventListener('visibilitychange', () => {

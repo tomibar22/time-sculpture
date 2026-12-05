@@ -15,12 +15,19 @@ function fakeServer() {
       if (req.headers()['authorization'] !== 'Bearer test-code')
         return route.fulfill({ status: 401, json: { error: 'bad-code' } });
       if (req.method() === 'POST') {
-        for (const p of (req.postDataJSON() as { pieces: { id: string; updated: number }[] })
-          .pieces) {
+        const conflicts = [];
+        type In = { id: string; updated: number; deleted: boolean; base?: number };
+        for (const p of (req.postDataJSON() as { pieces: In[] }).pieces) {
           const old = rows.get(p.id);
+          // edited apart from the version here: nothing written, the row goes back
+          if (old && p.base !== undefined && !p.deleted)
+            if (old.updated > p.base && old.updated !== p.updated) {
+              conflicts.push(old);
+              continue;
+            }
           if (!old || old.updated < p.updated) rows.set(p.id, { ...p, rev: ++rev });
         }
-        return route.fulfill({ json: { rev } });
+        return route.fulfill({ json: { rev, conflicts } });
       }
       const since = Number(new URL(req.url()).searchParams.get('since'));
       const out = [...rows.values()].filter((r) => r.rev > since).sort((a, b) => a.rev - b.rev);
@@ -345,6 +352,74 @@ test('leaving the app right after writing a chord still sends it (iOS freezes th
     .click();
   await chordOn(b);
   await expect(field(b)).toHaveValue('Bb7sus');
+  await ctxA.close();
+  await ctxB.close();
+});
+
+test('edited on two devices apart (a chord on one, a tile on the other): both versions kept', async ({
+  browser,
+}) => {
+  const serve = fakeServer();
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  await serve(ctxA);
+  await serve(ctxB);
+  const a = await device(ctxA);
+  const b = await device(ctxB);
+  const field = (p: Page) => p.getByRole('textbox', { name: 'Chord' });
+  const chordOn = async (p: Page) => {
+    const s = await score(p);
+    await tap(p, at(s, P(5)));
+    await p.keyboard.press('c');
+    await expect(field(p)).toBeVisible();
+  };
+
+  // the piece is on both devices
+  await a.getByLabel('Name of the composition').fill('Two hands');
+  await a.getByLabel('Name of the composition').press('Enter');
+  await a.waitForTimeout(600);
+  await join(a);
+  await expect(a.getByRole('button', { name: /^Sync between devices/ })).toContainText('synced');
+  await a.keyboard.press('Escape');
+  await join(b);
+  await list(b)
+    .getByRole('button', { name: /^Two hands/ })
+    .click();
+  await b.waitForTimeout(600);
+
+  // the phone writes a chord but cannot send it (asleep)
+  await ctxA.route('**/api/sync**', (route) => route.abort());
+  await chordOn(a);
+  await field(a).fill('Ab7#11');
+  await a.getByRole('button', { name: 'Save' }).click();
+  await a.waitForTimeout(800);
+
+  // meanwhile the tablet changes the old version (a newer date) and sends it
+  await b.keyboard.press('1');
+  await b.waitForTimeout(600);
+  await syncNow(b);
+
+  // the phone wakes: its chords are not thrown away
+  await ctxA.unroute('**/api/sync**');
+  await serve(ctxA);
+  await syncNow(a);
+  await expect(list(a).getByRole('button', { name: /^Two hands \(2nd version\)/ })).toBeVisible();
+  await a.keyboard.press('Escape');
+  // the phone goes on with its own version, chord and all
+  await expect(a.getByLabel('Name of the composition')).toHaveValue('Two hands (2nd version)');
+  await chordOn(a);
+  await expect(field(a)).toHaveValue('Ab7#11');
+  await a.keyboard.press('Escape');
+
+  // the tablet gets the phone's version too, beside its own (the copy goes up next round)
+  await a.waitForTimeout(800);
+  await syncNow(a);
+  await syncNow(b);
+  await list(b)
+    .getByRole('button', { name: /^Two hands \(2nd version\)/ })
+    .click();
+  await chordOn(b);
+  await expect(field(b)).toHaveValue('Ab7#11');
   await ctxA.close();
   await ctxB.close();
 });

@@ -2,7 +2,13 @@
  * The library shared between devices (Vercel Function + Neon Postgres).
  *
  *   GET  /api/sync?since=<rev>   → { rows: Row[], rev, more }   rows changed after `since`
- *   POST /api/sync { pieces }    → { rev }                       newer pieces win (by `updated`)
+ *   POST /api/sync { pieces }    → { rev, conflicts }            newer pieces win (by `updated`)
+ *
+ * A piece may say which version it was edited from (`base`, the `updated` it started from). If
+ * the server has a later version than that, the two were edited apart: nothing is written and
+ * the server's row comes back in `conflicts`, so the device keeps its own as a copy (nothing is
+ * lost; before, the newer date won whole and an older edit, e.g. chords written on a phone that
+ * was asleep, was thrown away). Without `base` (older app versions) the newer date wins.
  *
  * Every request carries `Authorization: Bearer <sync code>`; the one code is the project's
  * SYNC_KEY. A piece is stored whole (the app's SavedPiece JSON); a deleted one stays as a
@@ -18,6 +24,7 @@ interface Incoming {
   updated: number;
   deleted: boolean;
   piece: unknown;
+  base?: number;
 }
 
 const PAGE = 200;
@@ -76,6 +83,7 @@ function valid(p: unknown): p is Incoming {
     typeof x.updated === 'number' &&
     Number.isFinite(x.updated) &&
     typeof x.deleted === 'boolean' &&
+    (x.base === undefined || (typeof x.base === 'number' && Number.isFinite(x.base))) &&
     (x.deleted || (typeof x.piece === 'object' && x.piece !== null)) &&
     JSON.stringify(x.piece ?? null).length <= MAX_PIECE_BYTES
   );
@@ -127,8 +135,32 @@ export async function POST(req: Request): Promise<Response> {
     const pieces = Array.isArray(body?.pieces) ? body.pieces : null;
     if (!pieces || pieces.length > MAX_PIECES || !pieces.every(valid))
       return json({ error: 'bad-request' }, 400);
-    if (pieces.length) {
-      const rows = pieces.map((p) => ({
+    const conflicts: Record<string, unknown>[] = [];
+    const based = pieces.filter((p) => p.base !== undefined && !p.deleted);
+    if (based.length) {
+      const have = (await sql`
+        select id, name, updated, deleted, piece, rev from pieces
+        where id = any(${based.map((p) => p.id)})`) as Record<string, unknown>[];
+      const byId = new Map(have.map((r) => [r.id as string, r]));
+      for (const p of based) {
+        const r = byId.get(p.id);
+        if (!r) continue;
+        const at = Number(r.updated);
+        if (at > p.base! && at !== Math.round(p.updated))
+          conflicts.push({
+            id: r.id,
+            name: r.name,
+            updated: at,
+            deleted: r.deleted,
+            piece: r.piece,
+            rev: Number(r.rev),
+          });
+      }
+    }
+    const apart = new Set(conflicts.map((c) => c.id));
+    const accepted = pieces.filter((p) => !apart.has(p.id));
+    if (accepted.length) {
+      const rows = accepted.map((p) => ({
         id: p.id,
         name: String(p.name ?? '').slice(0, 200),
         updated: Math.round(p.updated),
@@ -147,7 +179,7 @@ export async function POST(req: Request): Promise<Response> {
         where pieces.updated < excluded.updated`;
     }
     const [top] = (await sql`select coalesce(max(rev), 0) as rev from pieces`) as { rev: string }[];
-    return json({ rev: Number(top?.rev ?? 0) });
+    return json({ rev: Number(top?.rev ?? 0), conflicts });
   } catch (e) {
     console.error(e);
     return json({ error: 'server' }, 500);

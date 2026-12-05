@@ -91,6 +91,16 @@ function stamp(id: string): { piece: SavedPiece; write: Promise<void> } {
   return { piece, write: savePiece(id, piece, { updated: lastEdit.updated }) };
 }
 
+/**
+ * The open piece goes on under another id (the sync keeps this device's version as a copy when
+ * the same piece was changed on another device meanwhile).
+ */
+export function rekeyOpen(id: string, name: string, updated: number): void {
+  ui().set({ currentId: id, currentName: name });
+  lastSaved = id + JSON.stringify(currentSaved());
+  lastEdit = { id, updated };
+}
+
 export async function saveNow(): Promise<void> {
   const id = ui().currentId;
   if (!id) return;

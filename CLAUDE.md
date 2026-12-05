@@ -524,6 +524,14 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   at once from memory** (`leaving` in sync.ts, `openPieceNow` in session.ts dates the edit without
   waiting for IndexedDB; `keepalive`): a round waits for storage and iOS freezes a home-screen app
   first (user report: chords written on the iPhone did not reach the iPad).
+  **Edited apart, both kept** (user report: chords written on the iPhone were deleted by an
+  older iPad version that got a newer date, e.g. from a zoom): every piece is sent with `base`,
+  the server version it grew from (`time-sculpture/sync-base`; set on take, on an accepted send,
+  and for an edit from the change listener's `prev` date). The server writes nothing when it has
+  a later version than `base` and returns that row in `conflicts`; the client (`keepBoth`, also
+  in `take` for an unsent edit) keeps its own as a new piece "… (2nd version)" in the same folder
+  (still open if it was: `rekeyOpen`) and takes the other under the old id. Without `base`
+  (older app versions) the newer date wins as before. `leaving` sends only with a known base.
   `adopt` sets `lastSaved`, so opening a piece never bumps its date. e2e `sync.spec.ts` uses a
   fake server with the same rules. `/api/` is excluded from the SPA rewrite and the SW fallback.
   **Chords, tile colours and accents sync with their piece** (they are part of its JSON: a chord

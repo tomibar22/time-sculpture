@@ -66,7 +66,8 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
  * Told about every change made on this device (a save that changed the piece's date, a delete),
  * so it can be sent to the other devices. Changes that came from them are not reported.
  */
-type ChangeListener = (c: { id: string; updated: number; deleted: boolean }) => void;
+/** `prev`: the piece's date before this save (none for a new piece). */
+type ChangeListener = (c: { id: string; updated: number; deleted: boolean; prev?: number }) => void;
 let onChange: ChangeListener | undefined;
 export const setChangeListener = (fn: ChangeListener | undefined) => {
   onChange = fn;
@@ -117,7 +118,7 @@ async function saveNow(id: string, piece: SavedPiece, opts: SaveOpts): Promise<v
   await set(INDEX, idx, store);
   if (opts.current !== false) await set(CURRENT, id, store);
   if (!opts.remote && (!old || old.updated !== updated))
-    onChange?.({ id, updated, deleted: false });
+    onChange?.({ id, updated, deleted: false, prev: old?.updated });
 }
 
 export const deletePiece = (id: string, opts: { remote?: boolean } = {}): Promise<void> =>
