@@ -63,14 +63,38 @@ let lastSaved = '';
 /** Is there an edit not yet written? (The autosave waits 400 ms.) */
 let pending = false;
 
-export async function saveNow(): Promise<void> {
+/** The date given to the open piece's last edit here (the sync sends it when the app leaves). */
+let lastEdit: { id: string; updated: number } | undefined;
+
+/**
+ * The open piece as it is now, dated at once if it changed (nothing waits for storage): what
+ * the sync sends when the app leaves the screen, before iOS freezes it. `updated` is the date
+ * of the last edit made here, if any. The library write it starts finishes on its own.
+ */
+export function openPieceNow(): { id: string; piece: SavedPiece; updated?: number } | null {
   const id = ui().currentId;
-  if (!id) return;
+  if (!id) return null;
+  const { piece, write } = stamp(id);
+  write.catch(() => undefined); // storage unavailable (private mode): it is still sent
+  return { id, piece, updated: lastEdit?.id === id ? lastEdit.updated : undefined };
+}
+
+/** Date the open piece now if it changed since it was last written, and start writing it. */
+function stamp(id: string): { piece: SavedPiece; write: Promise<void> } {
   const piece = currentSaved();
   const json = id + JSON.stringify(piece);
   pending = false;
-  await savePiece(id, piece, { touch: json !== lastSaved });
+  clearTimeout(saveTimer);
+  if (json === lastSaved) return { piece, write: savePiece(id, piece, { touch: false }) };
   lastSaved = json;
+  lastEdit = { id, updated: Date.now() };
+  return { piece, write: savePiece(id, piece, { updated: lastEdit.updated }) };
+}
+
+export async function saveNow(): Promise<void> {
+  const id = ui().currentId;
+  if (!id) return;
+  await stamp(id).write;
 }
 
 let saveTimer: number | undefined;

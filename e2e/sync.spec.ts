@@ -253,3 +253,98 @@ test('chords written on one device are on the other, changed and taken away too'
   await ctxA.close();
   await ctxB.close();
 });
+
+test('chords written on one device reach the other when it opens the app again', async ({
+  browser,
+}) => {
+  const serve = fakeServer();
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  await serve(ctxA);
+  await serve(ctxB);
+  const a = await device(ctxA);
+  const b = await device(ctxB);
+  const field = (p: Page) => p.getByRole('textbox', { name: 'Chord' });
+  const chordOn = async (p: Page) => {
+    const s = await score(p);
+    await tap(p, at(s, P(5)));
+    await p.keyboard.press('c');
+    await expect(field(p)).toBeVisible();
+  };
+
+  // the piece is on both devices, open on both, without chords
+  await a.getByLabel('Name of the composition').fill('Later chords');
+  await a.getByLabel('Name of the composition').press('Enter');
+  await a.waitForTimeout(600);
+  await join(a);
+  await expect(a.getByRole('button', { name: /^Sync between devices/ })).toContainText('synced');
+  await a.keyboard.press('Escape');
+  await join(b);
+  await list(b)
+    .getByRole('button', { name: /^Later chords/ })
+    .click();
+  await b.waitForTimeout(600);
+
+  // the iPhone writes a chord, then the iPad app is opened again
+  await chordOn(a);
+  await field(a).fill('Ebmaj7');
+  await a.getByRole('button', { name: 'Save' }).click();
+  await a.waitForTimeout(600);
+  await syncNow(a);
+  await b.reload();
+  await ready(b);
+  await b.waitForTimeout(2500);
+  await chordOn(b);
+  await expect(field(b)).toHaveValue('Ebmaj7');
+  await ctxA.close();
+  await ctxB.close();
+});
+
+test('leaving the app right after writing a chord still sends it (iOS freezes the app)', async ({
+  browser,
+}) => {
+  const serve = fakeServer();
+  const ctxA = await browser.newContext();
+  const ctxB = await browser.newContext();
+  await serve(ctxA);
+  await serve(ctxB);
+  const a = await device(ctxA);
+  const b = await device(ctxB);
+  const field = (p: Page) => p.getByRole('textbox', { name: 'Chord' });
+  const chordOn = async (p: Page) => {
+    const s = await score(p);
+    await tap(p, at(s, P(5)));
+    await p.keyboard.press('c');
+    await expect(field(p)).toBeVisible();
+  };
+
+  await a.getByLabel('Name of the composition').fill('Quick exit');
+  await a.getByLabel('Name of the composition').press('Enter');
+  await a.waitForTimeout(600);
+  await join(a);
+  await expect(a.getByRole('button', { name: /^Sync between devices/ })).toContainText('synced');
+  await a.keyboard.press('Escape');
+  await a.waitForTimeout(1500);
+
+  // a chord, then straight away off the screen; storage never answers again (frozen)
+  await chordOn(a);
+  await field(a).fill('Bb7sus');
+  await a.getByRole('button', { name: 'Save' }).click();
+  await a.evaluate(() => {
+    const never = () => ({}) as IDBRequest;
+    IDBDatabase.prototype.transaction = function () {
+      return { objectStore: () => ({ get: never, put: never, delete: never }) } as never;
+    };
+    Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await join(b);
+  await list(b)
+    .getByRole('button', { name: /^Quick exit/ })
+    .click();
+  await chordOn(b);
+  await expect(field(b)).toHaveValue('Bb7sus');
+  await ctxA.close();
+  await ctxB.close();
+});

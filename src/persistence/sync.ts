@@ -11,7 +11,7 @@ import {
 } from './library';
 import { newer, readFolder } from './shelf';
 import type { Shelf } from './shelf';
-import { reloadOpen, removePiece, saveNow } from './session';
+import { openPieceNow, reloadOpen, removePiece, saveNow } from './session';
 import { fromSaved } from './serialize';
 import type { SavedPiece } from './serialize';
 import { toast } from '../state/actions';
@@ -166,7 +166,7 @@ function takeMotif(row: Row): boolean {
 function queue(id: string, updated: number, deleted: boolean) {
   if (!read<Saved>(KEY)) return;
   write(OUT, { ...outbox(), [id]: { updated, deleted } });
-  later(1500);
+  later(500);
 }
 
 /* ------------------------------------------------------------------ folders */
@@ -392,13 +392,33 @@ function later(ms: number) {
 }
 
 let started = false;
+/**
+ * Leaving the app: send the open piece at once, straight from memory. A round first waits for
+ * the library (IndexedDB) and maybe for a round already on its way, and iOS freezes a
+ * home-screen app before that is done: chords written just before going to the iPad stayed on
+ * the iPhone (user report). The server keeps only what is newer, so sending it twice is harmless.
+ */
+function leaving(): void {
+  const saved = read<Saved>(KEY);
+  const open = saved && openPieceNow();
+  if (!saved || !open || open.updated === undefined) return;
+  const { id, piece, updated } = open;
+  void call(saved.code, {
+    method: 'POST',
+    body: JSON.stringify({ pieces: [{ id, name: piece.title, updated, deleted: false, piece }] }),
+  }).catch(() => undefined);
+}
+
 export function startSync(): void {
   if (started) return;
   started = true;
   setChangeListener((c) => queue(c.id, c.updated, c.deleted));
   // coming back: take in what the other devices did; leaving: send what was done here at once
   // (going from the iPhone to the iPad, the edit should already be there)
-  document.addEventListener('visibilitychange', () => void syncNow());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') leaving();
+    void syncNow();
+  });
   window.addEventListener('online', () => void syncNow());
   window.setInterval(() => {
     if (document.visibilityState === 'visible') void syncNow();

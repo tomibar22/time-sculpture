@@ -520,7 +520,10 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   a round = saveNow → push outbox → pull rows with rev > last rev − 50. The newer `updated` wins,
   on the server and locally; deletes are tombstones. The open piece reloads when a newer one
   arrives (`reloadOpen`, not while an edit waits). Rounds run on open, on visibility change (both
-  ways: leaving pushes with `keepalive`), online, 1.5 s after a save, every 60 s on screen.
+  ways), online, 0.5 s after a save, every 60 s on screen. **Leaving the app sends the open piece
+  at once from memory** (`leaving` in sync.ts, `openPieceNow` in session.ts dates the edit without
+  waiting for IndexedDB; `keepalive`): a round waits for storage and iOS freezes a home-screen app
+  first (user report: chords written on the iPhone did not reach the iPad).
   `adopt` sets `lastSaved`, so opening a piece never bumps its date. e2e `sync.spec.ts` uses a
   fake server with the same rules. `/api/` is excluded from the SPA rewrite and the SW fallback.
   **Chords, tile colours and accents sync with their piece** (they are part of its JSON: a chord
