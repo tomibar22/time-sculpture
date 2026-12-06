@@ -19,16 +19,15 @@ high drum (H), below it the low drum (L):
 
 ```
 1 1 1 1 1 1 1 · 6 · 1 2 1 2 1 2 1 · 6 · 1 3 1 3 1 3 1
-H L L H H L? H  L   H L L H H H H   L   H L L H H H H
+H L L H H H H  L   H L L H H H H   L   H L L H H H H
 ```
 
 - **The 6s are low**: each statement ends in a deep stroke held for a beat.
-- **Statements 2 and 3 have one contour**: a high pickup, two lows, four highs. Grouped by
-  drum they are 1 | 3 | 6 and 1 | 4 | 8 pulses: the pickup, then a low stretch and a high
+- **Every statement has one contour**: a high pickup, two lows, four highs. Grouped by drum
+  they are 1 | 2 | 4, 1 | 3 | 6 and 1 | 4 | 8 pulses: the pickup, then a low stretch and a high
   stretch twice as long (1 : n : 2n).
-- **Statement 1** reads H L L H H L H in the photo; with the same contour (H L L H H H H) it
-  would be 1 | 2 | 4, completing 1 : 2 : 4 → 1 : 3 : 6 → 1 : 4 : 8. Whether the sixth note is
-  low (a deliberate variant) or high is still to be confirmed.
+- **Statement 1** is H L L H H H H too (confirmed by Tomer: the sixth note is high; in the photo
+  it looked low), so the drums go 1 : 2 : 4 → 1 : 3 : 6 → 1 : 4 : 8.
 
 So the drums show a second growth inside the yati: the held strokes grow 1 → 2 → 3, and with
 them the low and high stretches, keeping their 1 : 2 proportion.
@@ -48,6 +47,10 @@ them the low and high stretches, keeping their 1 : 2 proportion.
    the cells "X 4" grew; in study 8 the strokes 5 → 8; here the holds inside a fixed cell.
 
 ## In the app
+
+- **The drums are in the file** (the notation layer): every low stroke has `strokes: [-n]`, and
+  `notes` shows the staff over the whole bar, so the piece opens as Tomer wrote it and plays the
+  two drums.
 
 - Fill already names it: "Widening 1 → 2 → 3 · 1 X 1 X 1 X 1, 6 between"; Vary → Balanced gives
   3 2 1, 2 2 2, 1 4 1.

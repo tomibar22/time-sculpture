@@ -19,7 +19,16 @@
       "pulses": 1
     },
     {
-      "pulses": 1
+      "pulses": 1,
+      "strokes": [
+        -1
+      ]
+    },
+    {
+      "pulses": 1,
+      "strokes": [
+        -1
+      ]
     },
     {
       "pulses": 1
@@ -34,13 +43,25 @@
       "pulses": 1
     },
     {
+      "pulses": 6,
+      "strokes": [
+        -6
+      ]
+    },
+    {
       "pulses": 1
     },
     {
-      "pulses": 6
+      "pulses": 2,
+      "strokes": [
+        -2
+      ]
     },
     {
-      "pulses": 1
+      "pulses": 1,
+      "strokes": [
+        -1
+      ]
     },
     {
       "pulses": 2
@@ -55,22 +76,25 @@
       "pulses": 1
     },
     {
-      "pulses": 2
+      "pulses": 6,
+      "strokes": [
+        -6
+      ]
     },
     {
       "pulses": 1
     },
     {
-      "pulses": 6
+      "pulses": 3,
+      "strokes": [
+        -3
+      ]
     },
     {
-      "pulses": 1
-    },
-    {
-      "pulses": 3
-    },
-    {
-      "pulses": 1
+      "pulses": 1,
+      "strokes": [
+        -1
+      ]
     },
     {
       "pulses": 3
@@ -205,6 +229,12 @@
       "at": 6.833333,
       "length": 0.166667,
       "pulses": 1
+    }
+  ],
+  "notes": [
+    {
+      "fromBeat": 0,
+      "toBeat": 7
     }
   ]
 }

@@ -145,6 +145,17 @@ describe('study 8: four statements, 5 6 7 8 around 6½ (Karaikudi R. Mani)', () 
 
 describe('study 9: seven strokes, held longer (Karaikudi R. Mani)', () => {
   const t = sizes(mani3);
+  it('the drums: high pickup, a low stretch, a high one twice as long (1:2:4 → 1:3:6 → 1:4:8)', () => {
+    const groups = mani3.start as { pulses: number; strokes?: number[] }[];
+    const low = groups.map((g) => (g.strokes?.[0] ?? 1) < 0);
+    // runs of one drum, in pulses: each statement 1 | n | 2n, a low 6 between
+    const runs: number[] = [];
+    groups.forEach((g, i) => {
+      if (i > 0 && low[i] === low[i - 1]) runs[runs.length - 1]! += g.pulses;
+      else runs.push(g.pulses);
+    });
+    expect(runs).toEqual([1, 2, 4, 6, 1, 3, 6, 6, 1, 4, 8]);
+  });
   it('1×7 · 6 · 1 2 1 2 1 2 1 · 6 · 1 3 1 3 1 3 1: the held stroke widens 1 → 2 → 3', () => {
     expect(sum(t)).toBe(42);
     expect(statementsOf(t)).toMatchObject({ k: 3, xs: [1, 2, 3], gap: [6] });
