@@ -9,7 +9,7 @@ import {
   staffNotes,
   writeMelody,
 } from '../engine';
-import { geometry, L, rowT, rowX } from './geometry';
+import { drumOnsets, geometry, L, rowT, rowX } from './geometry';
 import { flaggedOf, HEAD_W, knotT, knotX, onsetsOf, SP, startRoom, warpRow } from './spacing';
 
 const doc0 = () => docFrom(makeMeter(4, 2, 2), [3, 3, 2, '|']);
@@ -63,6 +63,20 @@ describe('row spacing for the melody staff', () => {
     for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThan(11);
     // the row still ends where it did
     expect(rowX(row, row.b0 + row.nb)).toBeCloseTo(L.margin + row.nb * row.pw!);
+  });
+
+  it('every tile starts its own beam: eighths of two tiles in one beat are not joined', () => {
+    // 6:1, a 7 ending on an eighth, then a 5 starting on one in the same beat
+    let d = docFrom(makeMeter(4, 1, 6), [7, 5, '|']);
+    const [a, b] = d.items.filter((x) => x.kind === 'sound').map((x) => x.id);
+    d = setStrokes(d, a!, [2, 2, 2, 1]);
+    d = setStrokes(d, b!, [1, 2, 2]);
+    const notes = notesOf(d, 'all');
+    const on = drumOnsets(notes);
+    const i = notes.findIndex((n) => n.id === b);
+    // the 7's last eighth and the 5's first stand alone, so both get room for a flag
+    expect(on[i - 1]!.right).toBeGreaterThan(12);
+    expect(on[i]!.right).toBeGreaterThan(12);
   });
 
   it('rows with the melody staff are spaced; the tiles follow the same map', () => {

@@ -155,7 +155,8 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
   );
   const stemX = (p: NoteSpot) => p.x + 4.4;
   const tops = new Map<NoteSpot, number>();
-  // beams: eighths back to back in one beat and one row
+  // beams: eighths back to back in one beat, one row and one tile (user request: every tile
+  // starts its own beam, so the tiles read in the notes too)
   const groups: NoteSpot[][] = [];
   spots.forEach((p, i) => {
     const q = spots[i - 1];
@@ -167,6 +168,7 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
       p.note.len === 1 &&
       q.note.len === 1 &&
       q.note.beat === p.note.beat &&
+      q.note.id === p.note.id &&
       q.r === p.r &&
       q.note.k + 1 === p.note.k
     )

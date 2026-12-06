@@ -1356,6 +1356,8 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   lines (H / L), guides, beams within a beat and a row, natural stems, dots, accents, ties to the
   row's end when a stroke wraps; a row whose pulses are < 7 px says "Zoom in to read the notes".
   Notes sounding now are in the accent colour, selected ones in `--sel`. Printed in PDF / PNG.
+- **Every tile starts its own beam** (user request): eighths are beamed only within one beat, one
+  row and one tile (`staff.ts`, and `drumOnsets` gives a lone eighth room for its flag).
 - **Dense rows make room** (user report: heads, dots and flags ran into each other at 6:1):
   rows with the drum staff are spaced like the melody's (`drumOnsets` in geometry.ts: half a
   head each side, a dot or a lone eighth's flag on the right; merged with the melody's needs
