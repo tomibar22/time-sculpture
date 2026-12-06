@@ -9,11 +9,13 @@ import {
   spanOf,
   toMain,
   strokeStarts,
+  melodyOf,
+  melodyOver,
 } from '../engine';
-import type { Meter, Span } from '../engine';
+import type { Meter, PulseNote, Span } from '../engine';
 import { useDocStore, useUiStore } from '../state/store';
 import { audioNow, ensureAudio } from './context';
-import { playClick, playGroup, playHidden, playPicked } from './voices';
+import { playClick, playGroup, playHidden, playPicked, playPitch } from './voices';
 
 /**
  * Lookahead scheduler. It walks beat-time T (not pulse indices), asking the engine for the next
@@ -147,6 +149,17 @@ const soundMode = () => {
   return ui.stage ? ui.stagePrefs.sound : 'all';
 };
 
+const startsCache = new WeakMap<Meter, Map<number, PulseNote>>();
+/** The melody's notes by the pulse they begin on. */
+function melodyStarts(meter: Meter): Map<number, PulseNote> {
+  let m = startsCache.get(meter);
+  if (!m) {
+    m = new Map(melodyOf(meter).map((n) => [n.ka, n]));
+    startsCache.set(meter, m);
+  }
+  return m;
+}
+
 function schedule(): void {
   if (endAt !== null) return;
   const ui = useUiStore.getState();
@@ -254,6 +267,13 @@ function schedule(): void {
         );
       else if (ev.onset)
         playGroup(next, ev.onset.n, dur * ev.onset.n, 1, !!doc.accents?.[ev.onset.id]);
+    }
+    // the melody (its own voice, like another instrument's staff): a sine for every note that
+    // begins here, where its staff is shown (sound follows sight, as with the drums' notes)
+    const sung = ui.stage ? undefined : melodyStarts(doc.meter).get(ev.k);
+    if (sung && sound === 'all' && !hush && !muted && !silent1 && ui.melody !== 'off') {
+      if (melodyOver(doc, ui.melody, ev.t0 - EPS, ev.t0 + EPS))
+        playPitch(next, sung.pitches, span(ev.t0, grid.times[sung.kb]!), 1);
     }
     const cyc = !ui.stage && ui.clickPat.on ? barsHeard % ui.clickPat.bars.length : -1;
     const phase = barsHeard - (barMap(doc.meter).barOf[ev.beat] ?? 0);

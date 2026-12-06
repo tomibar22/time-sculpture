@@ -403,6 +403,16 @@ export interface UiState {
   outline: boolean;
   notes: NotesMode;
   melody: NotesMode;
+  /** Writing the melody (W): letters and arrows set the pitch, digits write notes (state/melody.ts). */
+  melodyInput: boolean;
+  /** The pitch the next note gets (spelled), drawn as a ghost head at the caret. */
+  melodyPitch: string;
+  /** Chord mode (Q): the caret stays, the next digit adds a pitch to the same note. */
+  melodyChord: boolean;
+  /** The next digit writes a rest (","). */
+  melodyRest: boolean;
+  /** The key dialog is open (a key from the caret on). */
+  keyDialog: boolean;
   staffGuides: StaffGuides;
   /** The notes dialog (how a group is played, on which drums) is open for this group. */
   notesDialog: { id: ItemId } | null;
@@ -553,6 +563,11 @@ export const useUiStore = create<UiState>((set) => ({
   outline: false,
   notes: 'set',
   melody: 'set',
+  melodyInput: false,
+  melodyPitch: 'C5',
+  melodyChord: false,
+  melodyRest: false,
+  keyDialog: false,
   staffGuides: 'pulses',
   notesDialog: null,
   hiddenBeat: { on: false, every: 3 },

@@ -69,6 +69,21 @@ export const NotesIcon = () => (
     <path d="M9.4 9l10-2" />
   </svg>
 );
+/** Five lines and a note on them: the melody's staff. */
+export const StaffIcon = () => (
+  <svg {...base}>
+    <path d="M3 6h18M3 9.5h18M3 13h18M3 16.5h18M3 20h18" strokeWidth="1" />
+    <ellipse
+      cx="13"
+      cy="14.8"
+      rx="2.4"
+      ry="1.8"
+      fill="currentColor"
+      transform="rotate(-20 13 14.8)"
+    />
+    <path d="M15.2 14.4V4.5" />
+  </svg>
+);
 /** A screen on a stand: the stage (a clean view for filming). */
 export const StageIcon = () => (
   <svg {...base}>

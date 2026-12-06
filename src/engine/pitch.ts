@@ -89,6 +89,14 @@ const MIDDLE: Record<Clef, number> = { treble: 4 * 7 + 6, bass: 3 * 7 + 1 };
  */
 export const staffStep = (p: Pitch, clef: Clef) => diatonicOf(p) - MIDDLE[clef];
 
+/** The pitch on a line or space of the staff (the inverse of `staffStep`), with the key's sign. */
+export function pitchOfStep(step: number, clef: Clef, fifths = 0): Pitch {
+  const d = Math.round(step) + MIDDLE[clef];
+  const octave = Math.max(MIN_OCTAVE, Math.min(MAX_OCTAVE, Math.floor(d / 7)));
+  const letter = ((d % 7) + 7) % 7;
+  return { step: letter, alter: keyAlter(fifths, letter), octave };
+}
+
 /** Ledger lines a note at this step needs (their steps, beyond ±4: ±6, ±8 …). */
 export function ledgerLines(step: number): number[] {
   const out: number[] = [];

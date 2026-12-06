@@ -19,6 +19,11 @@ export function Status() {
       <span className="seq sr-only" data-testid="sequence">
         {start.join(' ') || '·'} │ {ending.join(' ') || '·'}
       </span>
+      {doc.meter.melody?.length ? (
+        <span className="seq sr-only" data-testid="melody">
+          Melody: {E.melodyText(doc.meter)}
+        </span>
+      ) : null}
       {/* the settings line above the score says the same: here only for screen readers */}
       <span className="meta sr-only">
         {E.meterSummary(doc.meter, !E.isFree(doc.meter))} · {mix.map((d) => `${d}:1`).join(' ')} ·{' '}

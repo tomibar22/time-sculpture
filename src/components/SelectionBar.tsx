@@ -48,6 +48,7 @@ import { openFill } from '../state/fill';
 import { chordTarget, openChord } from '../state/chords';
 import { hasOwnColor, openColor, randomColor, resetColor } from '../state/tileColors';
 import { toggleAccent } from '../state/accents';
+import { toggleMelodyInput, toggleMelodyStaffOver } from '../state/melody';
 import { notesRegion, notesShownOver, openNotes, toggleNotesOver } from '../state/notation';
 import { cancelSwap, swapNow, swapStep } from '../state/swap';
 import { useDocStore, useUiStore } from '../state/store';
@@ -187,6 +188,7 @@ export function SelectionBar() {
           </button>
         )}
         {sel.some((x) => x.kind === 'sound') && <NotesButton />}
+        <WriteNotesButton />
         <MoreToggle />
         {more && (
           <>
@@ -509,6 +511,8 @@ function CaretBar() {
               <TotalButton />
               <MuteButton />
               <NotesButton />
+              <MelodyStaffButton />
+              <WriteNotesButton />
               <button
                 type="button"
                 title="Subdivision of the beats in the range"
@@ -603,6 +607,7 @@ function CaretBar() {
           Select ⇥
         </button>
         {repeatEnd && <RepeatTimes caret={caret!} times={repeatEnd.times} />}
+        <WriteNotesButton />
         <MoreToggle />
         {more && (
           <>
@@ -932,6 +937,37 @@ function PlayFromButton({ caret }: { caret: number }) {
       onClick={() => setPlayStart(here ? null : caret)}
     >
       ▶ Start here
+    </button>
+  );
+}
+
+/** Write the melody (W): letters and arrows the pitch, digits the length (state/melody.ts). */
+function WriteNotesButton() {
+  const on = useUiStore((s) => s.melodyInput);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      data-testid="write-notes"
+      title="Write notes with pitches on the melody staff: a letter or ↑ ↓ for the pitch, a digit for the length (W)"
+      onClick={() => toggleMelodyInput()}
+    >
+      Write notes
+    </button>
+  );
+}
+
+/** The melody's staff under the range (or the whole piece), or not. */
+function MelodyStaffButton() {
+  useDocStore((s) => s.version);
+  useUiStore((s) => s.range);
+  return (
+    <button
+      type="button"
+      title="The melody's five-line staff under this stretch, or not"
+      onClick={() => toggleMelodyStaffOver()}
+    >
+      Melody staff
     </button>
   );
 }

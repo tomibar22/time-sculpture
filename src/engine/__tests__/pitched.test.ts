@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatPitch, parsePitch } from '../pitch';
 import { checkInvariants, docFrom, makeMeter } from '../doc';
 import { setSubdivision, appendBars, prependBars } from '../ops/meter';
 import { insertBars, removeBars } from '../ops/bars';
@@ -8,6 +9,7 @@ import {
   keyAt,
   melodyOf,
   moveMelody,
+  movePitch,
   noteAtPulse,
   setClef,
   setKey,
@@ -163,5 +165,18 @@ describe('the staff notes', () => {
       [14, 2, true],
       [16, 4, false],
     ]);
+  });
+});
+
+describe('moving a pitch by a semitone', () => {
+  it('goes to the key note, else keeps the letter: sharp up, flat down', () => {
+    const m = (s: string, n: number, f = 0) =>
+      formatPitch(movePitch(parsePitch(s)!, { by: 'semitone', n }, f)!);
+    expect(m('D4', 1)).toBe('D#4');
+    expect(m('E4', 1)).toBe('F4');
+    expect(m('F#4', 1)).toBe('G4');
+    expect(m('D4', -1)).toBe('Db4');
+    expect(m('C#4', -1)).toBe('C4');
+    expect(m('A4', 1, -3)).toBe('Bb4');
   });
 });

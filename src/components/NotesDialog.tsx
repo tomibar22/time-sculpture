@@ -219,7 +219,12 @@ export function NotesDialog() {
             </span>
             <div className="segs text" role="group" aria-labelledby="notes-shown-h">
               {MODES.map(([m, label]) => (
-                <button key={m} type="button" aria-pressed={mode === m} onClick={() => setNotesMode(m)}>
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  onClick={() => setNotesMode(m)}
+                >
                   {label}
                 </button>
               ))}

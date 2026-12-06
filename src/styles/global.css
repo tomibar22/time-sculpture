@@ -5337,3 +5337,107 @@ button.color-swatch[aria-pressed='true'] {
   font-size: 0.85rem;
   color: var(--muted);
 }
+
+/* ---------------------------------------------------------------- pitch pad (writing the melody) */
+.pitchpad {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pitchpad-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.pitch-now {
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: 1.15rem;
+  min-width: 3.2em;
+  color: var(--sel);
+}
+.pitch-hint {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pitchpad-head .pkey {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.85rem;
+}
+.pitchpad-keys {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  gap: 6px;
+}
+.pkey {
+  min-height: 44px;
+  padding: 0;
+  background: var(--soft);
+  color: var(--fg);
+  font-family: var(--f-mono);
+  font-weight: 600;
+  font-size: 1.05rem;
+  user-select: none;
+}
+.pkey.word {
+  font-family: var(--f-body);
+  font-size: 0.85rem;
+  grid-column: span 2;
+}
+.pkey.sign {
+  font-family: var(--f-body);
+  font-size: 1.25rem;
+}
+.pkey.oct {
+  font-size: 0.9rem;
+}
+.pkey.on {
+  box-shadow: inset 0 0 0 2px var(--sel);
+  color: var(--sel);
+}
+.pkey:active {
+  transform: scale(0.96);
+}
+/* phones: the letters and signs on one line, the moves and modes on the next */
+@media (max-width: 560px) {
+  .pitchpad-keys {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .pkey.word {
+    grid-column: span 2;
+  }
+  .pkey {
+    font-size: 0.95rem;
+  }
+}
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.key-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  background: var(--soft);
+}
+.key-choice.on {
+  box-shadow: inset 0 0 0 2px var(--sel);
+}
+.key-tonic {
+  font-weight: 700;
+}
+.key-sig {
+  font-size: 0.8rem;
+  color: var(--muted);
+}

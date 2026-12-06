@@ -281,9 +281,9 @@ export function Help() {
             </p>
             <p>
               <b>⇧N</b> or <b>Played as…</b> says how a tile is played inside: a 9 as 3 3 3, or 4 5,
-              and on which drum (high or low). A tap on a stroke, or on a note in the staff, moves it
-              to the other drum; you can type it too (<b>3 3L 3L</b>). The tile stays one tile of 9
-              for Fill, Land, Vary and the outline; Play plays its strokes where the notes are
+              and on which drum (high or low). A tap on a stroke, or on a note in the staff, moves
+              it to the other drum; you can type it too (<b>3 3L 3L</b>). The tile stays one tile of
+              9 for Fill, Land, Vary and the outline; Play plays its strokes where the notes are
               shown.
             </p>
             <p>
@@ -296,6 +296,31 @@ export function Help() {
             <p>
               MusicXML writes the strokes (two drums on a percussion staff when any stroke is low);
               MIDI writes them as a drum part (channel 10: a high and a low conga).
+            </p>
+          </details>
+          <details className="help-topic">
+            <summary>A melody on a staff</summary>
+            <p>
+              A five-line staff with real notes, a voice of its own beside the tiles, like another
+              instrument in a score. <b>W</b> (or <b>Write notes</b> in the bars) starts writing at
+              the caret: a letter <b>A–G</b> gives the nearest such note in the key, <b>↑ ↓</b> a
+              step in the key, <b>⇧↑ ⇧↓</b> a semitone, <b>⌘↑ ⌘↓</b> an octave; <b>−</b> <b>=</b>{' '}
+              <b>0</b> flat, sharp, natural (before the letter too). A digit writes a note that many
+              pulses long and moves on. <b>Q</b> makes a chord (the next digit adds a note to the
+              same one), <b>,</b> a rest, <b>⌫</b> takes a note back, <b>⌥↑ ⌥↓</b> move the note
+              just written. <b>W</b> or <b>Esc</b> stops.
+            </p>
+            <p>
+              On a phone or an iPad the pitch pad sits over the number pad: letters, signs, a step
+              or an octave up and down, Chord, Rest; the digits then write notes. A tap on the staff
+              picks the note on that line or space, there.
+            </p>
+            <p>
+              Clef (<b>⇧L</b>) and key (<b>⇧K</b>, or Key… on the pad) change from the caret on;
+              each row begins with them, as on paper. A note is tied over a bar line. To transpose,
+              select a stretch and use <b>↑ ↓</b> (in the key), <b>⇧↑ ⇧↓</b> (semitones) or{' '}
+              <b>⌘↑ ⌘↓</b>. The staff button beside the zoom shows or hides it; Play sounds each
+              note as a soft sine, with the drums.
             </p>
           </details>
           <h3 className="help-group">Listen and practise</h3>
@@ -675,6 +700,10 @@ export function Help() {
                     <kbd>N</kbd> <kbd>⇧N</kbd> <kbd>⌥N</kbd>
                   </dt>
                   <dd>notes here · how it is played · notes on / off</dd>
+                  <dt>
+                    <kbd>W</kbd>
+                  </dt>
+                  <dd>write the melody: A–G, ↑ ↓, − = 0, digits, Q chord</dd>
                   <dt>
                     <kbd>[ ]</kbd>
                   </dt>

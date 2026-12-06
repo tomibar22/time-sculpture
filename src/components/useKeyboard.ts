@@ -1,4 +1,6 @@
 import { toggleOutline } from '../state/outline';
+import { toggleMelodyInput } from '../state/melody';
+import { melodyKey } from './melodyKeys';
 import { toggleAccent } from '../state/accents';
 import { openNotes, toggleNotesOver, toggleNotesView } from '../state/notation';
 import { useEffect } from 'react';
@@ -160,6 +162,8 @@ export function useKeyboard() {
         if (e.key === 'Escape' || (k === 'f' && !mod)) return exitStage();
         return;
       }
+      // writing the melody: letters, arrows, signs and digits are the pitch pad's
+      if (useUiStore.getState().melodyInput && !inDialog(e.target) && melodyKey(e, k)) return;
       if (k === 'f' && !mod && !e.altKey && !e.shiftKey)
         return void (e.preventDefault(), enterStage());
 
@@ -172,6 +176,8 @@ export function useKeyboard() {
         else togglePlayback();
         return;
       }
+      if (k === 'w' && !mod && !e.altKey && !e.shiftKey)
+        return void (e.preventDefault(), toggleMelodyInput(true));
       if (mod) {
         if (k === 'a') return void (e.preventDefault(), selectAll());
         if (k === 'z') return void (e.preventDefault(), e.shiftKey ? redo() : undo());

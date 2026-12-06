@@ -1,6 +1,7 @@
 import { ui as sfx } from '../audio/voices';
 import { removeSelection } from '../state/actions';
 import { useState } from 'react';
+import { eraseBack, writeNote } from '../state/melody';
 import { caretHome, deleteAtCaret, moveCaret, typeDigit, typeSize } from '../state/editing';
 import * as E from '../engine';
 import { useDocStore, useUiStore } from '../state/store';
@@ -20,10 +21,14 @@ export function Keypad() {
   const doc = useDocStore((s) => s.doc);
   const range = useUiStore((s) => s.range);
   const selection = useUiStore((s) => s.selection);
+  const melody = useUiStore((s) => s.melodyInput);
+  const caret = useUiStore((s) => s.caret);
   const free = E.freePulses(doc);
-  const room = range
-    ? range.b - range.a
-    : free + selection.reduce((a, id) => a + (E.findItem(doc, id)?.n ?? 0), 0);
+  const room = melody
+    ? E.buildGrid(doc.meter).TS - (range?.a ?? caret ?? 0)
+    : range
+      ? range.b - range.a
+      : free + selection.reduce((a, id) => a + (E.findItem(doc, id)?.n ?? 0), 0);
 
   // two digits (user request): 10+ turns the keys into tens ("1_" … "9_"), a tens key turns
   // them into that ten's sizes (11 … 19, and 10+ itself becomes 10); one tap writes it
@@ -31,13 +36,15 @@ export function Keypad() {
 
   const backspace = () => {
     if (tens !== null) return setTens(tens ? 0 : null); // step back out of the two digits
+    if (useUiStore.getState().melodyInput) return eraseBack();
     if (useUiStore.getState().selection.length) removeSelection();
     else if (!deleteAtCaret(-1)) sfx.nope();
   };
 
   const write = (n: number) => {
     setTens(null);
-    if (n < 10) typeDigit(n, 'sound');
+    if (useUiStore.getState().melodyInput) writeNote(n);
+    else if (n < 10) typeDigit(n, 'sound');
     else typeSize(n, 'sound');
   };
 
@@ -59,7 +66,7 @@ export function Keypad() {
             ? `Sizes ${d}0 to ${d}9`
             : big
               ? `${n} does not fit: ${room} pulse${room === 1 ? '' : 's'} of room`
-              : `Sound of ${n} pulse${n === 1 ? '' : 's'}`
+              : `${melody ? 'Note' : 'Sound'} of ${n} pulse${n === 1 ? '' : 's'}`
         }
         style={{ '--key': col, '--key-ink': inkFor(col) } as React.CSSProperties}
         onClick={() => (tens === 0 ? setTens(d) : write(n))}

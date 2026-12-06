@@ -15,9 +15,12 @@ import { isDotted, valuesFor } from './notation';
 import {
   accidentalsShown,
   formatPitch,
+  keyAlter,
   MAX_OCTAVE,
+  midiOf,
   MIN_OCTAVE,
   parsePitch,
+  spell,
   transpose,
   transposeInKey,
 } from './pitch';
@@ -142,8 +145,23 @@ export function movePitch(p: Pitch, move: PitchMove, fifths: number): Pitch | nu
       ? transposeInKey(p, move.n, fifths)
       : move.by === 'octave'
         ? { ...p, octave: p.octave + move.n }
-        : transpose(p, move.n, fifths);
+        : Math.abs(move.n) === 1
+          ? chromaticStep(p, move.n, fifths)
+          : transpose(p, move.n, fifths);
   return q.octave < MIN_OCTAVE || q.octave > MAX_OCTAVE ? null : q;
+}
+
+/**
+ * A semitone up or down as a writer means it: to a note of the key when it is one (E → F,
+ * F♯ → G in C), else the same letter with a sharp going up, a flat going down (D → D♯, D → D♭).
+ */
+function chromaticStep(p: Pitch, n: number, fifths: number): Pitch {
+  const midi = midiOf(p) + n;
+  const inKey = spell(midi, fifths);
+  if (inKey.alter === keyAlter(fifths, inKey.step)) return inKey;
+  const alter = p.alter + n;
+  if (Math.abs(alter) <= 1) return { ...p, alter };
+  return transpose(p, n, fifths);
 }
 
 /**
@@ -381,4 +399,19 @@ export function melodySpans(
   return (doc.meter.melodyStaves ?? [])
     .map((s) => ({ a: Math.max(s.a, a), b: Math.min(s.b, b) }))
     .filter((s) => s.b > s.a + EPS);
+}
+
+/**
+ * The melody in words (screen readers, tests): each note as its pitches and pulses, rests in
+ * brackets: "C5:2 E5+G5:2 (2) F#5:3".
+ */
+export function melodyText(meter: Meter): string {
+  const out: string[] = [];
+  let at = 0;
+  for (const n of melodyOf(meter)) {
+    if (n.ka > at) out.push(`(${n.ka - at})`);
+    out.push(`${n.pitches.join('+')}:${n.kb - n.ka}`);
+    at = n.kb;
+  }
+  return out.join(' ');
 }

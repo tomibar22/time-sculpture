@@ -24,6 +24,8 @@ import type { BuildDir } from '../state/store';
 import { buildReveal } from '../state/stage';
 import { readPalette } from './colors';
 import type { Palette } from './colors';
+import { pitchAtStep } from '../state/melody';
+import { SP } from './spacing';
 import { drawScore } from './draw';
 import {
   rowHeight,
@@ -36,6 +38,8 @@ import {
   itemAt,
   L,
   rowOf,
+  MEL_MID,
+  melY,
   rowT,
   rowTop,
   slotAt,
@@ -260,6 +264,10 @@ export function Score() {
         playStart: stage ? null : s.playStart,
         mainTempo: s.tempo,
         onFont: () => request(),
+        melodyCursor:
+          s.melodyInput && !stage
+            ? { k: s.range ? s.range.a : (s.caret ?? 0), pitch: s.melodyPitch }
+            : null,
         cursor: stage ? null : s.caret,
         range: stage ? null : s.range,
         doomed: stage ? null : doomedSpan(doc, s.doomed),
@@ -757,6 +765,14 @@ export function Score() {
       });
       return;
     }
+    // the melody's staff: a tap puts the caret on that pulse and the pitch on that line or space
+    // (and starts writing); a drag selects a range, as everywhere
+    if (h.zone === 'melody') {
+      const k = E.clamp(E.nearestPulse(g.grid, h.t), 0, g.grid.TS);
+      const step = Math.round((melY(g, h.r) + MEL_MID - y) / (SP / 2));
+      gesture.current = sweep(k, x, y, touch, () => pitchAtStep(k, step));
+      return;
+    }
     // a click on a total's bracket (under the band) selects what it spans
     if (h.zone === 'totals') {
       const ti = totalAt(g, doc, x, y);
@@ -989,7 +1005,9 @@ export function Score() {
         ? 'text'
         : h.zone === 'lane'
           ? 'cell'
-          : h.zone === 'totals' || (h.zone === 'staff' && noteAt(g, doc, x, y))
+          : h.zone === 'totals' ||
+              h.zone === 'melody' ||
+              (h.zone === 'staff' && noteAt(g, doc, x, y))
             ? 'pointer'
             : selected && !e.altKey
               ? 'grab'

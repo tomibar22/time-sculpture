@@ -62,12 +62,13 @@ src/engine/        pure TS, no React/DOM. Fully unit + property tested.
   outline.ts       outlineOf (statements of a passage), whereWords / isOnOne (where a pulse is)
   notation.ts      the notation layer: strokes inside a group (drums), notes (valuesFor, notesOf)
   pitch.ts         pitches: spelling, clefs, staff steps, keys, accidentals (the pitched layer)
-  pitched.ts       pitches on strokes (doc.pitches), carryPitches, keys / clefs over time
+  pitched.ts       the melody: its own voice of notes (meter.melody), keys / clefs, staffNotes
   ops/edit.ts      text-editor ops: insertGroups, replaceGroups, resizeGroup(s), reverseGroups,
                    copyGroups, formatGroups / parseGroups ("3 (2) 4"), trimEdge
 src/state/         Zustand store: document (undo/redo) + ui; actions.ts, editing.ts (caret)
 src/audio/         AudioContext unlock, scheduler, voices, interface sounds
-src/score/         canvas: geometry, draw, hit-testing, gestures
+src/score/         canvas: geometry, draw, hit-testing, gestures; staff.ts (drums), melody.ts +
+                   spacing.ts + musicFont.ts (the melody staff, Bravura)
 src/components/    header, toolbar, selection bar, status, keypad (number pad) + transport dock,
                    library, rows, options, help, toasts
 src/export/        printed score sheet (sheet.ts, also the PNG picture), a tiny PDF writer
@@ -1379,29 +1380,38 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   channel 10, high `HIGH_DRUM` 62 (mute high conga), low `LOW_DRUM` 64 (low conga), accent
   velocity 124 on the first stroke; pieces without strokes export as before.
 
-### The pitched layer: groundwork (user request; build round next; docs/pitch-layer.md)
+### The melody's staff (the pitched layer; docs/pitch-layer.md)
 
-- **Model** (engine/pitch.ts, pure): spelled pitches ("Eb4", C4 = MIDI 60; `parsePitch` reads
-  # b x ## bb ♯ ♭ ♮ 𝄪 𝄫, `formatPitch` writes ASCII, `showPitch` signs), `midiOf`, `freqOf`,
-  `Clef` treble | bass, `staffStep` (0 = middle line, lines ±4, ledgers beyond), `keySignature`,
-  `keyAlter`, `keyName`, `spell(midi, fifths)`, `transposeInKey`, and the accidental rule
-  `accidentalsShown` (a sign holds to the bar line; a new key resets; a tied note shows none
-  and holds nothing; a chord's notes are judged together). `pitchLevel(midi)` levels the sine.
-- **On the document**: `doc.pitches {groupId: string[][]}`, one list per stroke (`strokesOf`),
-  several names = a chord, empty = unpitched. `pitchesOf`, `setPitches`, `setStrokePitches`,
-  `copyPitches`. **Carried like strokes** (the store's `commit`: `carryPitches(prev,
-carryStrokes(prev, next))`): same strokes keep them, a new stroke takes the pitch sounding at
-  its onset (`byOnset`), a split shares them by time, a merge joins them (and `carryStrokes`
-  keeps the strokes of merged groups that sing, so no note is lost), other resizes by index.
-  `run()` keeps them past `joinRests`; copy / paste / Duplicate / sliceRange carry them
-  (`GroupSpec.pitches`, `placeChords`).
-- **Keys and clefs**: `meter.keys {at, fifths, mode?}` and `meter.clefs {at, clef}` ride in
-  `Form` (snapped by every meter op; a change equal to what holds is dropped; one inside cut
-  bars moves to the cut). `keyAt`, `clefAt`, `setKey(doc, k, key|null)`, `setClef`.
-- `pitchedStrokes(doc)`: every sung stroke in time order with its key, clef, bar and the signs
-  to show (for the drawing to come).
-- **Sound**: `playPitch(t, names, seconds, level)` (voices.ts) = a plain sine per note
-  (`sine` in context.ts: 12 ms attack, falls to ⅔, soft release), chords shared out, on the
-  drum fader for now; `ui.pitch(names)` for writing. Nothing calls them yet.
-- File: `FileGroup.pitches`, `keys`, `clefs` (docs/file-format.md). Not drawn, not played, no UI
-  yet: the decisions are open (docs/pitch-layer.md).
+- **Its own voice** (Tomer's decision: like another instrument's staff, independent of the
+  tiles; the drums' two-line staff is a separate layer, either or both shown):
+  `meter.melody {a, b, pitches}` (beats, ascending, disjoint, several pitches = a chord, gaps =
+  rest), `meter.melodyStaves` (where shown when `ui.melody` is 'set'; 'all' / 'off'; device
+  pref), `meter.keys`, `meter.clefs` (by hand only). All ride in `Form`. engine/pitch.ts:
+  spelling, `staffStep`, `pitchOfStep`, keys, `accidentalsShown`. engine/pitched.ts:
+  `writeMelody` (overwrites like a fill), `eraseMelody`, `moveMelody` / `movePitch` (step in the
+  key, semitone = the key's note else ♯ up ♭ down, octave), `staffNotes` (cached per meter: notes
+  **always tied over bar lines**, at beats in `tied` stretches; rests at beats; accidentals),
+  `melodyText` (the `data-testid="melody"` sr-only line in Status).
+- **Drawn** (score/melody.ts) with Bravura (assets/bravura-subset.woff2, SMuFL, OFL; loaded by
+  score/musicFont.ts, redraw via `DrawState.onFont`; the PDF awaits it): clef + key at the start
+  of every row with the staff, key / clef changes, heads on ticks, stems, beams in a beat, flags,
+  dots, ledgers, accidental columns, seconds, ties, rests, whole-bar rests, bar lines. `MEL_H`
+  112 under the drum staff (`g.mel[r]`, `melY`, zone `'melody'`).
+- **Rows with the staff are spaced** (score/spacing.ts `warpRow`): knots per pulse (`row.kt`,
+  `row.kx`, `row.kl` = where the room before a knot begins); room for clef/key, changes, bar
+  lines, and each note's needs; the row's end stays. **Always use `rowX(row, t)` / `rowT(row, x)`**
+  (geometry.ts), never `L.margin + (t - b0) * bw`; `row.bw` is then only the scale between knots.
+- **Writing** (state/melody.ts, components/melodyKeys.ts, PitchPad.tsx, KeyDialog.tsx): W (or
+  "Write notes" in the bars) toggles `ui.melodyInput` (adds the staff if needed, closes the
+  ratios row); A–G nearest pitch in the key, ↑↓ step, ⇧ semitone, ⌘ octave, ⌥↑↓ the note just
+  written, ↑↓ with a range move its notes (transposing), − = 0 signs (also typed before the
+  letter), digits write n pulses and move the caret, Q chord (`ui.melodyChord`), "," rest,
+  ⌫ back, ⇧L clef, ⇧K key dialog, W / Esc stop. Handled in useKeyboard before F (stage) and
+  everything else. Touch: the pitch pad over the number pad (whose digits and ⌫ then write
+  notes); a tap on the staff = caret + pitch from the line (`pitchAtStep`). Ghost head at the
+  caret (`DrawState.melodyCursor`). 𝄞 view button `data-testid="melody-view"`, "Melody staff"
+  in the range bar's More.
+- **Sound**: the player plays `playPitch` (a soft sine) for every melody note that begins at a
+  pulse where its staff is shown, with the drums. Not on the stage.
+- File: `melody` `{fromBeat, toBeat, pitches}`, `melodyStaff`, `keys`, `clefs`. Not yet in
+  MusicXML / MIDI. e2e `melody.spec.ts`.

@@ -1,3 +1,4 @@
+import { KeyDialog } from './components/KeyDialog';
 import { Announcer, ToastHost } from './components/Feedback';
 import { Help } from './components/Help';
 import { ItemList } from './components/ItemList';
@@ -79,6 +80,7 @@ export function App() {
       <MarkDialog />
       <ChordDialog />
       <NotesDialog />
+      <KeyDialog />
       <ColorDialog />
       <TempoDialog />
       <MeterDialog />

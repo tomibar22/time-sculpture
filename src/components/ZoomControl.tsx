@@ -4,7 +4,8 @@ import { useDocStore, useUiStore } from '../state/store';
 import { toggleOverview, zoomStep } from '../state/zoom';
 import { toggleOutline } from '../state/outline';
 import { toggleNotesView } from '../state/notation';
-import { FitIcon, NotesIcon, OutlineIcon } from './Icons';
+import { toggleMelodyView } from '../state/melody';
+import { FitIcon, NotesIcon, OutlineIcon, StaffIcon } from './Icons';
 
 /** − level + and ⤢ (everything): how much a score row holds. Pinch and ⌥ − = 0 do the same. */
 export function ZoomControl() {
@@ -50,6 +51,7 @@ export function ZoomControl() {
       </button>
       <OutlineButton />
       <NotesViewButton />
+      <MelodyViewButton />
     </div>
   );
 }
@@ -111,5 +113,27 @@ export function ZoomHud() {
     <div className={`zoom-hud ${shown ? 'on' : ''}`} aria-hidden="true">
       {hud.text}
     </div>
+  );
+}
+
+/** The melody's five-line staff on and off (where set, or everywhere when none is set). */
+function MelodyViewButton() {
+  const mode = useUiStore((s) => s.melody);
+  return (
+    <button
+      type="button"
+      className="icon ghost"
+      aria-pressed={mode !== 'off'}
+      aria-label="Melody staff"
+      data-testid="melody-view"
+      title={
+        mode === 'off'
+          ? 'Melody staff: show the five-line staff with its pitches'
+          : 'Melody staff: shown. Tap to hide it (W writes notes on it)'
+      }
+      onClick={toggleMelodyView}
+    >
+      <StaffIcon />
+    </button>
   );
 }

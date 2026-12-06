@@ -6,6 +6,7 @@ import { useDocStore, useUiStore } from '../state/store';
 import { redo, undo } from '../state/actions';
 import { PlayIcon, RedoIcon, StopIcon, UndoIcon } from './Icons';
 import { Keypad } from './Keypad';
+import { PitchPad } from './PitchPad';
 import { PracticeButton } from './CountIn';
 import { FillPanel } from './FillPanel';
 import { SelectionBar } from './SelectionBar';
@@ -72,6 +73,7 @@ export function Dock() {
   const keypad = useUiStore((s) => s.keypad);
   // while the subdivision row is open it takes the number pad's place, so the score stays in view
   const subPanel = useUiStore((s) => s.subPanel);
+  const melodyInput = useUiStore((s) => s.melodyInput);
   const docked = useMedia(DOCKED);
   // on a phone an open fill panel takes the place of the bar and the pad, so the score (and the
   // preview in it) stays in view
@@ -104,6 +106,7 @@ export function Dock() {
         <FillPanel />
         <SubdivPanel />
         {docked && !filling && !away && <SelectionBar />}
+        {melodyInput && !subPanel && !filling && !away && <PitchPad />}
         {keypad && !subPanel && !filling && !away && <Keypad />}
         <Transport />
       </div>

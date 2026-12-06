@@ -1,90 +1,73 @@
-# The pitched layer (groundwork)
+# The melody's staff (the pitched layer)
 
-A second, optional notation layer: real notes on a five-line staff, treble or bass clef, key
-signatures at the start and at changes, accidentals note by note. It sits on the drum layer
-(engine/notation.ts): **a tile stays one tile, its strokes say how it is played, and each stroke
-may now also sing a note or a chord.** Fill, Land, Vary, the outline and every op still see only
-the tiles.
+A five-line staff with real notes, treble or bass clef, key signatures, accidentals note by
+note, written as on paper. **It is a voice of its own, like another instrument's staff in a
+score**: its notes are not tied to the tiles. The drums' two-line staff (engine/notation.ts) is
+a separate layer; either can be shown alone, or both, one under the other (Tomer's decision).
 
-Status: the model, the carrying rules, the file and the voice are written and tested. Nothing is
-drawn, played or entered yet; that is the build round, after the decisions below.
+## Model (engine/pitched.ts)
 
-## Model
+| where                | what                                                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `meter.melody`       | `{a, b, pitches}` in beats, ascending, not overlapping; several pitches = a chord. Time not covered is rest.                           |
+| `meter.melodyStaves` | where the staff is shown (spans in beats) when the device's view `ui.melody` is "where set"; "all" shows it everywhere, "off" nowhere. |
+| `meter.keys`         | `{at, fifths, mode?}` from `at` (beats, on a pulse). None = C major.                                                                   |
+| `meter.clefs`        | `{at, clef}` treble or bass, changed by hand only (Tomer's decision). None = treble.                                                   |
+| pitch names          | spelled, never MIDI numbers (E♭ and D♯ stay different): step A–G, `#` `b` `x` `##` `bb`, octave 0–8, C4 = middle C (engine/pitch.ts).  |
 
-| where                  | what                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `doc.pitches[groupId]` | one list per stroke (`strokesOf`): `[["Eb4", "G4"], ["Bb3"]]`. Several names = a chord, an empty list = an unpitched (drum) stroke. |
-| `meter.keys`           | `{at, fifths, mode?}`: from `at` (beats, on a pulse) the key has `fifths` sharps / flats (−7 … 7). None = C major.                  |
-| `meter.clefs`          | `{at, clef}`: treble or bass from `at`. None = treble.                                                                              |
-| pitch names            | spelled, never MIDI numbers, so E♭ and D♯ stay different: step A–G, `#` `b` `x` `##` `bb`, octave 0–8, C4 = middle C.               |
+All of these ride in `Form`, so every meter op (subdivision, bars added or removed, sections)
+snaps and moves them like repeat signs. Writing (`writeMelody`) overwrites like a fill: a note
+cut at its start keeps its head; notes that begin inside go.
 
-Spelling matters for a jazz musician (a ♯11 is not a ♭5), so the name is what is stored; MIDI and
-frequency are derived (`midiOf`, `freqOf`). When a note is entered by sound (a keyboard),
-`spell(midi, fifths)` picks the key's own name, else a natural, else ♯ in sharp keys and ♭ in flat
-ones.
+## On paper (score/melody.ts, score/spacing.ts)
 
-## How pitches follow edits
+- Bravura (Steinberg's SMuFL font, Dorico's), cut to the glyphs used (`assets/bravura-subset.woff2`,
+  ≈ 7 KB, SIL OFL), loaded on first use.
+- **Clef and key signature at the start of every row** where the staff is shown, as on paper.
+- **A note never crosses a bar line**: it is tied over it (unlike the drum layer, whose notes
+  follow the tiles). Values: a pulse is an eighth, as on the drum staff.
+- Heads on their pulse's tick, stems by the chord, beams within a beat, flags, dots in spaces,
+  ledger lines, accidentals by the rule of written music (a sign holds to the bar line; a key
+  change resets; a tied note shows none), in columns for chords, a second beside the stem, ties,
+  rests, a whole-bar rest centred in an empty bar, bar lines, a final bar line.
+- **Spacing, the compromise**: a row with the staff is no longer straight proportional time. It
+  makes room (score/spacing.ts `warpRow`) for the clef and key at its start, key and clef changes,
+  a bar line, and before every note for the one before (head, dot, flag), some air, and its own
+  accidentals; the rest of the row is proportional and its end stays where it was. Tiles, band
+  and both staves use the same map (`rowX` / `rowT`), so a tile and its note still line up; rows
+  with the staff no longer align beat for beat with rows without it.
 
-The store's `commit` runs `carryPitches(prev, carryStrokes(prev, next))`, after chords, colours and
-accents:
+## Writing (state/melody.ts)
 
-- same strokes: the pitches stay;
-- the strokes changed (a new preset, a subdivision change that rescales them): each new stroke
-  takes the pitch that was sounding where it begins, so `C . E .` played as four eighths is
-  `C C E E`;
-- a split shares them by time (a stroke cut in two sings on both halves);
-- a merge joins them; a plain group merged into a sung one keeps its own stroke (so a merge never
-  loses a note);
-- +1 / −1 keep them by place;
-- copy / paste / Duplicate / Swap / a range copy carry them; Fill / Land / Vary write new tiles
-  without pitches (as with chords).
+Keys (W to start, W or Esc to stop), after Dorico:
 
-Keys and clefs ride in `Form`, like repeat signs and mutes: a subdivision change keeps their time,
-bars added or removed move them, a key inside removed bars moves to the cut (it still holds for
-what follows), and a change that repeats what already holds is dropped.
+| key                 | does                                                                              |
+| ------------------- | --------------------------------------------------------------------------------- |
+| A–G                 | the pitch: the nearest one, with the key's sign                                   |
+| ↑ ↓ / ⇧↑ ⇧↓ / ⌘↑ ⌘↓ | a step in the key / a semitone (to the key's note, else ♯ up, ♭ down) / an octave |
+| − = 0               | flat, sharp, natural (typed before the letter too: "= f" is F♯)                   |
+| 1–9                 | a note of that many pulses at the caret; the caret moves on                       |
+| ⌥↑ ⌥↓               | the note just written (with a range: ↑ ↓ move every note in it)                   |
+| Q                   | chord: the caret stays, the next digit adds a pitch to the same note              |
+| ,                   | the next digit is a rest                                                          |
+| ⌫                   | the note before the caret, or empty the range                                     |
+| ⇧L / ⇧K             | clef from the caret / the key dialog                                              |
 
-## Accidentals (`accidentalsShown`)
-
-The rule of written music, applied per bar: a sign holds to the bar line; a key change resets
-what is held; a tied note shows no sign and holds nothing over; the notes of a chord are judged
-together. `pitchedStrokes(doc)` returns every sung stroke in time order with its key, clef, bar
-and the sign to show over each pitch (`null` = none, `0` = natural).
+Touch (iPhone, iPad): the **pitch pad** over the number pad (letters, ♭ ♮ ♯, a step and an octave
+up and down, Chord, Rest, Clef, Key…, Done), shaped after Dorico for iPad's keypad and StaffPad;
+the number pad's digits then write notes. **A tap on the staff** puts the caret on that pulse and
+the pitch on that line or space (and starts writing). The ghost head at the caret shows what the
+next digit writes.
 
 ## Sound
 
-`playPitch(t, names, seconds, level)` (audio/voices.ts): a plain sine per note, as asked: a 12 ms
-attack (no click), a slow fall to about two thirds while the note lasts, and a soft release, so
-repeated notes are told apart without anything hard. Low notes are lifted and high ones softened
-(`pitchLevel`) so every register reads as present; a chord is shared out so it is no louder than
-one note. It uses the drum's fader for now; the build round can give it a fader of its own. A
-sung stroke would sound instead of the drum stroke (the drum is still heard for unpitched
-strokes).
+A plain sine per note (`playPitch`, audio/voices.ts): a soft attack, a slow fall, a soft release,
+chords shared out. It sounds with the drums (both layers), where the staff is shown.
 
-## File
+## Still to come
 
-`FileGroup.pitches` (one list per stroke), `keys` `{atBeat, fifths, mode?}`, `clefs`
-`{atBeat, clef}`. Names that cannot be read and keys out of range are dropped on load. See
-file-format.md.
-
-## Decisions for Tomer (sketches: the "pitched notes: decisions" design canvas)
-
-1. **Where the clef and key go.** The tiles are proportional; a clef and key need room a pulse
-   lacks. (A1) every row starts with them, all rows shifted alike; (A2) a small window at the start
-   and at changes, the grid untouched; (A3) named in the lane above, every accidental written on
-   its note.
-2. **One staff or two.** (B1) the drum's two lines and the five-line staff each their own layer;
-   (B2) the five-line staff replaces the drum lines where it is on, unpitched strokes as × heads.
-3. **Accidentals at narrow pulses.** (C1) before the note, small, as on paper; (C2) above, on the
-   note's pulse; (C3) coloured heads, no signs (a practice view).
-4. **Entering notes.** (D1) a piano keyboard in the dock; (D2) typed names; (D3) letter keys on a
-   computer; a MIDI keyboard later.
-
-Also open: does a sung stroke still play the drum under it (or only the sine)? Should the clef
-follow the notes automatically (`suggestClef`) or only by hand? Transpose a selection (by
-semitones, or in the key: `transposeInKey`)?
-
-## Build round (after the answers)
-
-Staff geometry and drawing (score/staff.ts, a pitched variant), the key / clef markers, entry
-UI, the player sounding `playPitch` for sung strokes, MusicXML with real pitches, key and clef
-(`<key><fifths>`, `<clef>`, `<accidental>`), MIDI note numbers on channel 1, help and e2e.
+- MusicXML and MIDI with the melody (a second part / channel 1 with real pitches, key, clef,
+  accidentals).
+- Transposing has no menu of its own yet: select a range and use ↑ ↓ (in the key), ⇧↑ ⇧↓
+  (semitones, for music where the key is not what matters) or ⌘↑ ⌘↓ (octaves); the pitch pad's
+  ▲ ▼ 8↑ 8↓ do the same with a range selected.
