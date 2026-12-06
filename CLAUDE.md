@@ -1371,7 +1371,9 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
 - **UI** (state/notation.ts): N / "Notes" (tile bar; range bar's More; menus; the bar page:
   "Notes for this row") shows or hides notes under a tile, selection or range; with the view Off
   it comes back on; with Everywhere a toast says the choice is kept. ⇧N / "Played as…" opens
-  `NotesDialog` (presets, a strip whose strokes flip the drum, a typed field ≥ 16 px, "Tie it at
+  `NotesDialog` (presets, a strip whose strokes flip the drum, a pad of sizes 1–min(n, 16) + ⌫ with a High | Low switch that
+  builds the strokes anew (the strip shows the draft and "N to go"; used when it adds up; keys
+  1–9, L, ⌫; user request: tiles, not a typed "3 3L 3L"; `parseStrokes` stays in the engine), "Tie it at
   the bar line" (only when the tile crosses one), "Tie it at the beat lines", the piece's view /
   guides / ties (One note | Tied at bars | Tied at beats: `setTiesEverywhere(TieMode)`,
   `tiesEverywhere()` null when mixed) folded, Previous / Next); the bar page of the menu has

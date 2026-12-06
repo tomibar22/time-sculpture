@@ -5276,22 +5276,41 @@ button.color-swatch[aria-pressed='true'] {
   font-weight: 700;
   opacity: 0.92;
 }
-.notes-typed {
+.stroke-room {
+  min-width: 0;
+  min-height: 64px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--muted);
   display: flex;
-  gap: 8px;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--f-mono);
 }
-.notes-typed .field {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
+.stroke-room span {
+  font-family: var(--f-body);
+  font-size: 0.72rem;
 }
-.notes-typed input {
-  min-width: 0;
-  width: 100%;
+.stroke-pad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
 }
-.notes-typed button {
-  min-height: var(--touch);
+.stroke-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+.stroke-keys .key {
+  min-height: 44px;
+  font-size: 1.05rem;
+}
+.stroke-keys .key.del {
+  grid-column: auto;
 }
 .rows-hint.warn {
   color: var(--warn);

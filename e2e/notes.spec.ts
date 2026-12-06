@@ -13,6 +13,13 @@ const STAFF_TOP = 4 + 103;
 const HIGH = 34;
 
 const strip = (page: Page) => page.locator('.stroke-strip button');
+/** The strokes in the dialog's strip, as "2 1L". */
+const said = (page: Page) =>
+  strip(page).evaluateAll((bs) =>
+    bs
+      .map((b) => `${b.querySelector('b')!.textContent}${b.classList.contains('low') ? 'L' : ''}`)
+      .join(' '),
+  );
 const height = async (page: Page) => (await page.getByTestId('score').boundingBox())!.height;
 
 test('notes under a tile: shown by N, played as 2 1, drums flipped, undone', async ({ page }) => {
@@ -35,7 +42,7 @@ test('notes under a tile: shown by N, played as 2 1, drums flipped, undone', asy
   await expect(strip(page)).toHaveCount(2);
   await strip(page).nth(1).click();
   await expect(strip(page).nth(1)).toContainText('Low');
-  await expect(dialog.getByRole('textbox')).toHaveValue('2 1L');
+  await expect.poll(() => said(page)).toBe('2 1L');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expectSeq(page, DEFAULT_SEQ); // still one tile of 3
@@ -45,16 +52,42 @@ test('notes under a tile: shown by N, played as 2 1, drums flipped, undone', asy
   const bw = (s.w - 2 * M) / s.beats;
   await tap(page, { x: s.x + M + P(2) * bw, y: s.y + STAFF_TOP + HIGH });
   await page.keyboard.press('Shift+KeyN');
-  await expect(dialog.getByRole('textbox')).toHaveValue('2L 1L');
+  await expect.poll(() => said(page)).toBe('2L 1L');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // undo the flip, then the 2 1
   await page.keyboard.press('ControlOrMeta+KeyZ');
   await page.keyboard.press('ControlOrMeta+KeyZ');
   await page.keyboard.press('Shift+KeyN');
-  await expect(dialog.getByRole('textbox')).toHaveValue('2 1');
+  await expect.poll(() => said(page)).toBe('2 1');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expectSeq(page, DEFAULT_SEQ);
+});
+
+test('played as: built on the pad of sizes, a stroke at a time', async ({ page }) => {
+  const s = await score(page);
+  await tap(page, at(s, P(3.5))); // the 3
+  await page.keyboard.press('Shift+KeyN');
+  const dialog = page.getByRole('dialog', { name: 'How it is played' });
+  const key = (n: number) => dialog.getByRole('button', { name: new RegExp(`^Stroke of ${n}\\b`) });
+  await key(1).click();
+  await expect(dialog.locator('.stroke-room')).toContainText('2');
+  await key(3).click(); // too long: refused, nothing changes
+  await expect(dialog.getByText('Only 2 left')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Low', exact: true }).click();
+  await key(1).click();
+  await expect(dialog.locator('.stroke-room')).toContainText('1');
+  // keys work too: L back to the high drum, then 1 completes it
+  await page.keyboard.press('KeyL');
+  await page.keyboard.press('Digit1');
+  await expect(dialog.locator('.stroke-room')).toHaveCount(0);
+  await expect.poll(() => said(page)).toBe('1 1L 1');
+  // ⌫ steps back from the tile as played; the next size builds on
+  await dialog.getByRole('button', { name: 'One stroke back' }).click();
+  await key(1).click();
+  await expect.poll(() => said(page)).toBe('1 1L 1');
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expectSeq(page, DEFAULT_SEQ); // still one tile of 3
 });
 
 test('the ♪ button shows the notes everywhere when none is set, and hides them', async ({

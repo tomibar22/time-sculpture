@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import * as E from '../engine';
 import type { NotesMode, StaffGuides } from '../engine';
 import type { TieMode } from '../state/notation';
@@ -40,8 +40,10 @@ const GUIDES: [StaffGuides, string][] = [
  * How a tile is played inside, and on which drum (the notation layer). The tile stays one tile
  * of its size for Fill, Land, Vary and the Outline; this is a reading of how it is played.
  * Chips choose a way to divide it (each stroke keeps its drum); the strip under them is the tile,
- * a tap on a stroke sends it to the other drum; a typed "3 3L 3L" works too. Next / Previous go
- * from tile to tile, as in the chord dialog.
+ * a tap on a stroke sends it to the other drum. Below, a pad of sizes builds it anew a stroke at
+ * a time, like writing tiles (user request: no typed "3 3L 3L"): the strip shows what is built
+ * and the room still open; it is used as soon as it adds up. Next / Previous go from tile to
+ * tile, as in the chord dialog.
  */
 export function NotesDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,8 +56,10 @@ export function NotesDialog() {
   const id = state?.id ?? null;
   const where = id ? groupWhere(id) : null;
   const strokes = id ? E.strokesOf(doc, id) : [];
-  const [text, setText] = useState('');
-  const [bad, setBad] = useState(false);
+  // the strokes being built on the pad (null = none: the strip shows the tile as it is played)
+  const [draft, setDraft] = useState<number[] | null>(null);
+  const [low, setLow] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
 
   useEffect(() => {
     if (!state) return dialog.current?.close();
@@ -63,11 +67,11 @@ export function NotesDialog() {
     useUiStore.getState().set({ selection: [state.id], anchor: state.id, range: null });
   }, [state]);
 
-  // the typed field follows the tile (and what the chips and the strip did to it)
+  // a new tile, or the tile changed (chips, undo): what was being built goes
   const said = E.formatStrokes(strokes);
   useEffect(() => {
-    setText(said);
-    setBad(false);
+    setDraft(null);
+    setRefused(null);
   }, [id, said]);
 
   // the tile went away (removed, undone): the dialog closes
@@ -104,18 +108,46 @@ export function NotesDialog() {
         E.buildGrid(doc.meter).times[span.a]!,
         E.buildGrid(doc.meter).times[span.b]!,
       ));
-  const typed = () => {
-    if (!id) return;
-    const s = E.parseStrokes(text, n);
-    if (!s) return setBad(true);
-    setBad(false);
-    applyStrokes(id, s);
+  const built = draft ?? [];
+  const room = n - built.reduce((a, v) => a + Math.abs(v), 0);
+  /** A stroke of `size` on the pad: added to what is built; used once it adds up to the tile. */
+  const add = (size: number) => {
+    if (!id || size < 1) return;
+    if (size > room) return setRefused(`Only ${room} left: a ${size} does not fit.`);
+    setRefused(null);
+    const next = [...built, low ? -size : size];
+    if (size === room) {
+      setDraft(null);
+      applyStrokes(id, next);
+    } else setDraft(next);
+  };
+  /** ⌫: one stroke back (from the tile as played, when nothing is being built). */
+  const back = () => {
+    setRefused(null);
+    setDraft((d) => (d ?? strokes).slice(0, -1));
   };
   const flip = (j: number) => {
     if (!id) return;
+    if (draft) {
+      const d = [...draft];
+      d[j] = -d[j]!;
+      return setDraft(d);
+    }
     const s = [...strokes];
     s[j] = -s[j]!;
     applyStrokes(id, s, 'drum');
+  };
+  const shownStrokes = draft ?? strokes;
+  const sizes = Array.from({ length: Math.min(n, 16) }, (_, i) => i + 1);
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement) return;
+    if (/^Digit[1-9]$/.test(e.code)) add(Number(e.code.slice(5)));
+    else if (e.key === 'Backspace') back();
+    else if (e.code === 'KeyL') setLow((v) => !v);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
   };
 
   return (
@@ -125,6 +157,7 @@ export function NotesDialog() {
       aria-labelledby="notes-h"
       onClose={() => !dialog.current?.open && set({ notesDialog: null })}
       onClick={(e) => e.target === dialog.current && close()}
+      onKeyDown={onKeyDown}
     >
       <div className="lib-inner">
         <div className="lib-head">
@@ -155,7 +188,7 @@ export function NotesDialog() {
         </div>
 
         <div className="stroke-strip" role="group" aria-label="Strokes: tap one to change its drum">
-          {strokes.map((v, j) => (
+          {shownStrokes.map((v, j) => (
             <button
               key={j}
               type="button"
@@ -167,37 +200,57 @@ export function NotesDialog() {
               <span>{v < 0 ? 'Low' : 'High'}</span>
             </button>
           ))}
+          {draft && room > 0 && (
+            <div className="stroke-room" style={{ flex: `${room} 1 0` }}>
+              <b>{room}</b>
+              <span>to go</span>
+            </div>
+          )}
         </div>
 
-        <form
-          className="notes-typed"
-          onSubmit={(e) => {
-            e.preventDefault();
-            typed();
-          }}
-        >
-          <label className="field">
-            <span>Or type it</span>
-            <input
-              type="text"
-              className="chord-name"
-              inputMode="text"
-              autoCorrect="off"
-              autoComplete="off"
-              spellCheck={false}
-              value={text}
-              aria-invalid={bad}
-              aria-describedby="notes-typed-hint"
-              onChange={(e) => setText(e.target.value)}
-              onBlur={() => text !== said && typed()}
-            />
-          </label>
-          <button type="submit">Use</button>
-        </form>
-        <p id="notes-typed-hint" className={`rows-hint${bad ? ' warn' : ''}`}>
-          {bad
-            ? `That does not add up to ${n}. Sizes with L for the low drum: 3 3L 3L.`
-            : 'Sizes, with L for the low drum: 3 3L 3L.'}
+        <div className="stroke-pad" role="group" aria-label="Build it stroke by stroke">
+          <div className="stroke-pad-head">
+            <span className="notes-sub" id="stroke-pad-h">
+              Build it
+            </span>
+            <div className="segs text" role="group" aria-label="Drum of the next stroke">
+              <button type="button" aria-pressed={!low} onClick={() => setLow(false)}>
+                High
+              </button>
+              <button type="button" aria-pressed={low} onClick={() => setLow(true)}>
+                Low
+              </button>
+            </div>
+          </div>
+          <div className="stroke-keys">
+            {sizes.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className={`key${k > room ? ' big' : ''}`}
+                style={{ '--key': sizeColor(k) } as CSSProperties}
+                aria-label={`Stroke of ${k}${low ? ', low drum' : ''}`}
+                onClick={() => add(k)}
+              >
+                {k}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="key del"
+              aria-label="One stroke back"
+              disabled={draft?.length === 0}
+              onClick={back}
+            >
+              ⌫
+            </button>
+          </div>
+        </div>
+        <p className={`rows-hint${refused ? ' warn' : ''}`} aria-live="polite">
+          {refused ??
+            (draft
+              ? `${room} to go. It is used when it adds up to ${n}.`
+              : 'Tap sizes to build it anew, a stroke at a time (keys 1–9, L for the drum).')}
         </p>
 
         {crosses && !tied && (

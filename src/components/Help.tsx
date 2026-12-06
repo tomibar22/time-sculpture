@@ -282,8 +282,9 @@ export function Help() {
             <p>
               <b>⇧N</b> or <b>Played as…</b> says how a tile is played inside: a 9 as 3 3 3, or 4 5,
               and on which drum (high or low). A tap on a stroke, or on a note in the staff, moves
-              it to the other drum; you can type it too (<b>3 3L 3L</b>). The tile stays one tile of
-              9 for Fill, Land, Vary and the outline; Play plays its strokes where the notes are
+              it to the other drum; or build it anew on the sizes under it, a stroke at a time, High
+              or Low (keys 1–9, L, ⌫), and it is used as soon as it adds up. The tile stays one tile
+              of 9 for Fill, Land, Vary and the outline; Play plays its strokes where the notes are
               shown.
             </p>
             <p>
