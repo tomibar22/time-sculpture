@@ -1,7 +1,8 @@
+import { freqOf, midiOf, parsePitch, pitchLevel } from '../engine';
 import type { ClickKind } from '../engine';
 import { mixGain, useUiStore } from '../state/store';
 import type { MixChannel } from '../state/store';
-import { audioNow, ensureAudio, noise, tone } from './context';
+import { audioNow, ensureAudio, noise, sine, tone } from './context';
 
 /** The mixer: how loud a voice is now (1 = as it was made). */
 const vol = (ch: MixChannel) => mixGain(useUiStore.getState().mix, ch);
@@ -111,6 +112,25 @@ export function playGroup(
 }
 
 /**
+ * A sung stroke of the pitched layer (docs/pitch-layer.md): each pitch a plain, gentle sine
+ * (user request: clear, basic, never harsh), levelled across the registers (`pitchLevel`), a
+ * chord shared out so it is no louder than a single note. `seconds` is how long the stroke
+ * lasts; the note holds that long, then fades. On the drum's fader for now (no channel of its
+ * own yet). Names it cannot read are left out.
+ */
+export function playPitch(t: number, names: readonly string[], seconds = 0.4, level = 1): void {
+  level *= vol('drum');
+  if (level <= 0 || !names.length) return;
+  const share = 1 / Math.sqrt(names.length);
+  for (const name of names) {
+    const p = parsePitch(name);
+    if (!p) continue;
+    const m = midiOf(p);
+    sine(t, freqOf(m), 0.16 * share * level * pitchLevel(m), seconds);
+  }
+}
+
+/**
  * Quiet interface sounds. Dragging, stretching, trimming, selecting and moving the caret are
  * silent on purpose (user request): `snap`, `lift` and `drop` stay as no-ops so call sites read
  * the same. Typing a size, removing, undo, a refused action and completing a piece still sound.
@@ -127,6 +147,11 @@ export const ui = {
   stroke(n: number, low: boolean) {
     const t = now();
     if (t >= 0) playGroup(t, n, 0.3, 0.6, false, low);
+  },
+  /** A note just written or changed (the pitched layer): heard softly, as typing a size is. */
+  pitch(names: readonly string[]) {
+    const t = now();
+    if (t >= 0) playPitch(t, names, 0.45, 0.7);
   },
   lift() {},
   drop() {},

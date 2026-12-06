@@ -17,6 +17,10 @@ import {
   setAccents,
   setStrokes,
   toggleSpan,
+  setPitches,
+  setKey,
+  setClef,
+  pitchesOf,
 } from '../engine';
 import { decodeShare, encodeShare, fromSaved, toSaved } from './serialize';
 
@@ -219,7 +223,9 @@ describe('chords', () => {
     d = toggleSpan(d, 'barTied', 4, 8).doc;
     const saved = toSaved(d, 'Notes', settings);
     expect(saved.start[1]).toEqual({ pulses: 3, strokes: [1, -2] });
-    expect(saved.notes).toEqual([{ fromBeat: d.meter.staves![0]!.a, toBeat: d.meter.staves![0]!.b }]);
+    expect(saved.notes).toEqual([
+      { fromBeat: d.meter.staves![0]!.a, toBeat: d.meter.staves![0]!.b },
+    ]);
     const back = fromSaved(JSON.parse(JSON.stringify(saved)));
     expect(back.doc.strokes?.[back.doc.items[1]!.id]).toEqual([1, -2]);
     expect(back.doc.meter.staves).toEqual(d.meter.staves);
@@ -230,5 +236,36 @@ describe('chords', () => {
     const bad = JSON.parse(JSON.stringify(saved));
     bad.start[1].strokes = [2, 2];
     expect(fromSaved(bad).doc.strokes).toBeUndefined();
+  });
+
+  it('keeps the pitched layer: pitches per stroke, keys and clefs; drops names it cannot read', () => {
+    let d = setStrokes(doc, 'g3', [2, 3]);
+    d = setPitches(d, 'g3', [['Eb4', 'G4'], ['Bb3']]);
+    d = setPitches(d, 'g2', [['C#5']]);
+    d = setKey(d, 0, { fifths: -3 }).doc;
+    d = setKey(d, 15, { fifths: 2, mode: 'minor' }).doc;
+    d = setClef(d, 15, 'bass').doc;
+    const f = JSON.parse(JSON.stringify(toSaved(d, 'P', settings)));
+    expect(f.keys).toEqual([
+      { atBeat: 0, fifths: -3 },
+      { atBeat: 4, fifths: 2, mode: 'minor' },
+    ]);
+    expect(f.clefs).toEqual([{ atBeat: 4, clef: 'bass' }]);
+    const back = fromSaved(f).doc;
+    expect(pitchesOf(back, 'g3')).toEqual([['Eb4', 'G4'], ['Bb3']]);
+    expect(pitchesOf(back, 'g2')).toEqual([['C#5']]);
+    expect(back.meter.keys).toEqual(d.meter.keys);
+    expect(back.meter.clefs).toEqual(d.meter.clefs);
+    // nothing sung, nothing written
+    const plain = toSaved(doc, 'x', settings);
+    expect(plain.keys).toBeUndefined();
+    expect(JSON.stringify(plain)).not.toContain('pitches');
+    // bad names and bad keys are dropped, not loaded
+    const bad = JSON.parse(JSON.stringify(f));
+    bad.start[1].pitches = [['H9', 'C4']];
+    bad.keys.push({ atBeat: 5, fifths: 12 });
+    const b = fromSaved(bad).doc;
+    expect(pitchesOf(b, 'g2')).toEqual([['C4']]);
+    expect(b.meter.keys?.length).toBe(2);
   });
 });

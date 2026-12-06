@@ -122,6 +122,28 @@ export function tone(
 }
 
 /**
+ * A plain, gentle sine for a sung note (the pitched layer): a soft attack (`attack` s, no click),
+ * a slow fall to about two thirds while the note lasts, and a soft release after `dur`, so
+ * notes that follow one another are told apart without anything hard about them.
+ */
+export function sine(t: number, f: number, gain: number, dur: number, attack = 0.012): void {
+  if (!ctx || !master || gain <= 0) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f, t);
+  const hold = Math.max(attack + 0.02, dur);
+  const release = Math.min(0.18, Math.max(0.06, dur * 0.35));
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.exponentialRampToValueAtTime(gain * 0.65, t + hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + hold + release);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + hold + release + 0.02);
+}
+
+/**
  * A short burst of filtered noise (the skin and the fingers of a drum stroke): white noise
  * through a band-pass at `f` (Hz, width `q`), with a fast attack and an exponential decay.
  */
