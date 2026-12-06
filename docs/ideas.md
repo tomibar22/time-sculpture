@@ -32,7 +32,12 @@ real grid and E "only where you want it".
 - **Alignment with the grid** (Tomer's worry): the staff hangs under the subdivision band; each
   note head sits on its pulse's tick (as the click pattern's heads do), so spacing is
   proportional, like the tiles; beat lines (red at the 1) may run through the staff.
-  Note values follow the grid: 3 or 6 pulses to a beat → a pulse is an eighth (Mani's way);
-  2 / 4 / 8 → a beat is a quarter; 3 / 5 / 7 among them get a tuplet bracket. A stroke longer
-  than one value is tied (e.g. 5 eighths = half + eighth). Open: one note per stroke, or tied
-  at beat lines.
+- **Decided** (Tomer, second round):
+  - **Only eighths, quarters, halves, and dotted** (dotted quarter, dotted half). A pulse is
+    always an eighth, whatever the ratio: no tuplet brackets, nothing shorter. The grid above
+    says how fast an eighth goes; that is the point of writing on the grid. Longer strokes tie
+    (5 = half + eighth, 9 = dotted half + dotted quarter).
+  - **A long stroke is one note by default** (no ties at beat lines). A piece-wide switch, and
+    a local choice: tie at beat lines on chosen tiles / stretches only.
+  - **Guides for every pulse in the staff by default** (beats stronger, the 1 red); a setting
+    may offer beats only or none.
