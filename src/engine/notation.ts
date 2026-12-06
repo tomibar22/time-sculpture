@@ -15,6 +15,7 @@
  */
 import { buildGrid, EPS } from './grid';
 import { spanAt } from './form';
+import { barMap } from './sections';
 import type { Doc, ItemId, Item } from './types';
 
 /** How the notes are shown: where set (`staves`), under every row, or not at all. */
@@ -378,6 +379,9 @@ export function notesOf(doc: Doc, mode: NotesMode): Note[] {
       const cuts = [k0];
       if (spanAt(doc.meter, 'tied', g.times[k0]!))
         for (let b = beatOf(k0) + 1; b < g.NB && g.pre[b]! < k0 + len; b++) cuts.push(g.pre[b]!);
+      else if (spanAt(doc.meter, 'barTied', g.times[k0]!))
+        for (const b of barMap(doc.meter).barStarts)
+          if (g.pre[b]! > k0 && g.pre[b]! < k0 + len) cuts.push(g.pre[b]!);
       cuts.push(k0 + len);
       const notes: Note[] = [];
       for (let c = 0; c + 1 < cuts.length; c++) {
@@ -452,4 +456,19 @@ export function strokeStarts(doc: Doc, mode: NotesMode): Map<number, StrokeStart
   }
   startsCache.set(doc, { mode, map });
   return map;
+}
+
+/** Does this group cross a bar line (so tying at bar lines changes how it is written)? */
+export function crossesBarLine(doc: Doc, id: ItemId): boolean {
+  const g = buildGrid(doc.meter);
+  let k = 0;
+  for (const x of doc.items) {
+    if (x.id === id) {
+      const a = k;
+      const b = k + x.n;
+      return barMap(doc.meter).barStarts.some((s) => g.pre[s]! > a && g.pre[s]! < b);
+    }
+    k += x.n;
+  }
+  return false;
 }

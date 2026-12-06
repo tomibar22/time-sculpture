@@ -87,6 +87,11 @@ export interface Meter {
    */
   readonly tied?: readonly Total[];
   /**
+   * Where a long stroke that begins here is tied at the bar lines it crosses (elsewhere it is one
+   * note, like its tile). Stretches like `staves`.
+   */
+  readonly barTied?: readonly Total[];
+  /**
    * The main section's bars when they are not all alike: a pattern of bar sizes in beats that
    * goes round ("5 5 4"). Absent = every bar has `beatsPerCycle` beats. With a pattern the piece
    * is as long as its subdivision and `cycles` counts the bars (as with modulations).

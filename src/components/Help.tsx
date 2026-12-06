@@ -287,9 +287,15 @@ export function Help() {
               shown.
             </p>
             <p>
-              A long stroke is one note. To tie it at the beat lines, tick “Tie it at the beat
-              lines” for that tile, or choose it for the whole piece under “Notes in this piece”,
-              where the guides (every pulse, beats, none) are chosen too.
+              A long stroke is one note, like its tile, even over a bar line. To tie it at the bar
+              line, tick “Tie it at the bar line” for that tile, or “Tie notes over its bar line” in
+              the bar’s menu; to tie it at every beat line, “Tie it at the beat lines”. For the
+              whole piece choose One note, Tied at bars or Tied at beats under “Notes in this
+              piece”, where the guides (every pulse, beats, none) are chosen too.
+            </p>
+            <p>
+              MusicXML writes the strokes (two drums on a percussion staff when any stroke is low);
+              MIDI writes them as a drum part (channel 10: a high and a low conga).
             </p>
           </details>
           <h3 className="help-group">Listen and practise</h3>

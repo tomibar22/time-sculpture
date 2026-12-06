@@ -119,16 +119,61 @@ export function toggleTiesOver(region: { a: number; b: number } | null = notesRe
   announce(had ? 'One note per stroke here' : 'Tied at the beat lines here');
 }
 
-/** Ties at the beat lines in the whole piece, or nowhere (the default). */
-export function setTiesEverywhere(on: boolean): void {
+/** Are long strokes beginning here tied at the bar lines they cross? */
+export function barTiedOver(region: { a: number; b: number } | null): boolean {
+  if (!region || region.b <= region.a) return false;
+  const g = E.buildGrid(doc().meter);
+  return E.spanCovers(doc().meter, 'barTied', g.times[region.a]!, g.times[region.b]!);
+}
+
+/** Long strokes that begin here tied at the bar lines, or (when they are) one note again. */
+export function toggleBarTiesOver(region: { a: number; b: number } | null = notesRegion()): void {
+  if (!region || region.b <= region.a) return void sfx.nope();
+  const had = barTiedOver(region);
+  const r = E.toggleSpan(doc(), 'barTied', region.a, region.b, !had);
+  if (!r.report.ok) return void sfx.nope();
+  commit(r.doc, had ? 'one note' : 'tie at bar lines');
+  announce(had ? 'One note over the bar line here' : 'Tied at the bar lines here');
+}
+
+/** How long strokes are written in the whole piece. */
+export type TieMode = 'none' | 'bars' | 'beats';
+
+/** The way the whole piece ties long strokes, or null when it differs from place to place. */
+export function tiesEverywhere(): TieMode | null {
+  const m = doc().meter;
+  const NB = E.buildGrid(m).NB;
+  const all = (key: 'tied' | 'barTied') => E.spanCovers(m, key, 0, NB);
+  if (all('tied')) return 'beats';
+  if (!m.tied?.length && all('barTied')) return 'bars';
+  if (!m.tied?.length && !m.barTied?.length) return 'none';
+  return null;
+}
+
+/** Long strokes in the whole piece: one note each (the default), tied at bar lines or at beats. */
+export function setTiesEverywhere(mode: TieMode): void {
   const d = doc();
   const g = E.buildGrid(d.meter);
+  const whole = [{ a: 0, b: g.NB }];
   const meter = E.withForm(d.meter, {
     ...E.formOf(d.meter),
-    tied: on ? [{ a: 0, b: g.NB }] : [],
+    tied: mode === 'beats' ? whole : [],
+    barTied: mode === 'bars' ? whole : [],
   });
-  if (JSON.stringify(meter.tied ?? []) === JSON.stringify(d.meter.tied ?? [])) return;
-  commit({ ...d, meter }, on ? 'tie everywhere' : 'tie nowhere');
+  const same = (k: 'tied' | 'barTied') =>
+    JSON.stringify(meter[k] ?? []) === JSON.stringify(d.meter[k] ?? []);
+  if (same('tied') && same('barTied')) return;
+  commit(
+    { ...d, meter },
+    mode === 'beats' ? 'tie at beats' : mode === 'bars' ? 'tie at bar lines' : 'one note each',
+  );
+  announce(
+    mode === 'beats'
+      ? 'Long strokes tied at the beat lines'
+      : mode === 'bars'
+        ? 'Long strokes tied at the bar lines'
+        : 'Every stroke one note',
+  );
 }
 
 /** How a group is played: these strokes (one undo step); its notes are shown if they were not. */

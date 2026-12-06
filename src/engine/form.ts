@@ -34,6 +34,7 @@ export interface Form {
   /** Where notes are shown, and where long strokes tie at beat lines (merged like mutes). */
   staves?: readonly Total[];
   tied?: readonly Total[];
+  barTied?: readonly Total[];
 }
 
 export const formOf = (m: Meter): Form => ({
@@ -45,6 +46,7 @@ export const formOf = (m: Meter): Form => ({
   mutes: m.mutes ?? [],
   staves: m.staves ?? [],
   tied: m.tied ?? [],
+  barTied: m.barTied ?? [],
 });
 
 export const hasForm = (m: Meter) =>
@@ -71,7 +73,7 @@ export function toggleMute(doc: Doc, ka: number, kb: number): OpResult {
 }
 
 /** Stretches of the form that are kept disjoint and merged (mutes, staves, tied). */
-export type SpanKey = 'mutes' | 'staves' | 'tied';
+export type SpanKey = 'mutes' | 'staves' | 'tied' | 'barTied';
 
 /** Is all of [a, b) (beats) inside one of these stretches? */
 export const spanCovers = (meter: Meter, key: SpanKey, a: number, b: number) =>
@@ -206,11 +208,13 @@ export function withForm(
     mutes: _m,
     staves: _st,
     tied: _ti,
+    barTied: _bt,
     ...rest
   } = meter;
   void _m;
   void _st;
   void _ti;
+  void _bt;
   void _d;
   void _s;
   void _e;
@@ -291,12 +295,14 @@ export function withForm(
   const mutes = merged(form.mutes);
   const staves = merged(form.staves);
   const tied = merged(form.tied);
+  const barTied = merged(form.barTied);
 
   return {
     ...base,
     ...(mutes.length ? { mutes } : {}),
     ...(staves.length ? { staves } : {}),
     ...(tied.length ? { tied } : {}),
+    ...(barTied.length ? { barTied } : {}),
     ...(starts.length ? { repeatStarts: starts } : {}),
     ...(ends.length ? { repeatEnds: ends } : {}),
     ...(voltas.length ? { voltas } : {}),
@@ -552,7 +558,7 @@ export function formErrors(meter: Meter): string[] {
     if (!(v.b > v.a + EPS) || v.a < -EPS || v.b > g.NB + EPS || !onPulse(v.a) || !onPulse(v.b))
       errs.push(`bad total ${v.a}–${v.b}`);
   }
-  for (const key of ['mutes', 'staves', 'tied'] as const) {
+  for (const key of ['mutes', 'staves', 'tied', 'barTied'] as const) {
     prev = -1;
     for (const v of meter[key] ?? []) {
       if (

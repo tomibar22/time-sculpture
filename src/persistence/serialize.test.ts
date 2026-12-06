@@ -216,6 +216,7 @@ describe('chords', () => {
     let d = setStrokes(doc, doc.items[1]!.id, [1, -2]);
     d = toggleSpan(d, 'staves', 2, 5).doc;
     d = toggleSpan(d, 'tied', 0, 29).doc;
+    d = toggleSpan(d, 'barTied', 4, 8).doc;
     const saved = toSaved(d, 'Notes', settings);
     expect(saved.start[1]).toEqual({ pulses: 3, strokes: [1, -2] });
     expect(saved.notes).toEqual([{ fromBeat: d.meter.staves![0]!.a, toBeat: d.meter.staves![0]!.b }]);
@@ -223,6 +224,8 @@ describe('chords', () => {
     expect(back.doc.strokes?.[back.doc.items[1]!.id]).toEqual([1, -2]);
     expect(back.doc.meter.staves).toEqual(d.meter.staves);
     expect(back.doc.meter.tied).toEqual(d.meter.tied);
+    expect(back.doc.meter.barTied).toEqual(d.meter.barTied);
+    expect(saved.barTiedNotes).toHaveLength(1);
     // strokes that do not add up are left out
     const bad = JSON.parse(JSON.stringify(saved));
     bad.start[1].strokes = [2, 2];

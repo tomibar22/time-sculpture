@@ -133,6 +133,7 @@ const moveForm = (meter: Meter, starts: (t: number) => number, ends: (t: number)
     mutes: (f.mutes ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
     staves: (f.staves ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
     tied: (f.tied ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
+    barTied: (f.barTied ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
   };
   return form;
 };
@@ -184,9 +185,10 @@ export function insertBars(doc: Doc, atBar: number, n: number): OpResult {
     mutes: _mu,
     staves: _st,
     tied: _ti,
+    barTied: _bt,
     ...core
   } = meter;
-  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti];
+  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti, _bt];
   let nm: Meter = {
     ...core,
     subdivision: [...meter.subdivision.slice(0, at), ...subs, ...meter.subdivision.slice(at)],
@@ -288,9 +290,10 @@ export function removeBars(doc: Doc, fromBar: number, count: number): OpResult {
     mutes: _mu,
     staves: _st,
     tied: _ti,
+    barTied: _bt,
     ...core
   } = meter;
-  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti];
+  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti, _bt];
   let base: Meter = {
     ...core,
     subdivision: [...meter.subdivision.slice(0, a), ...meter.subdivision.slice(b)],
@@ -329,6 +332,7 @@ export function removeBars(doc: Doc, fromBar: number, count: number): OpResult {
     mutes: (f.mutes ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
     staves: (f.staves ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
     tied: (f.tied ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
+    barTied: (f.barTied ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
   });
 
   const grid = buildGrid(meter);

@@ -84,6 +84,8 @@ export interface SavedPiece {
   notes?: { fromBeat: number; toBeat: number }[];
   /** Where long strokes are written tied at the beat lines (optional): [fromBeat, toBeat). */
   tiedNotes?: { fromBeat: number; toBeat: number }[];
+  /** Where long strokes beginning there are tied at the bar lines (optional): [fromBeat, toBeat). */
+  barTiedNotes?: { fromBeat: number; toBeat: number }[];
   /**
    * Metric modulations (optional): from local beat `atBeat`, a pulse of `from`:1 before equals a
    * pulse of `to`:1 after, and bars have `beatsPerBar` beats.
@@ -181,6 +183,9 @@ export function toSaved(
       : {}),
     ...(doc.meter.tied?.length
       ? { tiedNotes: doc.meter.tied.map((v) => ({ fromBeat: v.a, toBeat: v.b })) }
+      : {}),
+    ...(doc.meter.barTied?.length
+      ? { barTiedNotes: doc.meter.barTied.map((v) => ({ fromBeat: v.a, toBeat: v.b })) }
       : {}),
     ...(doc.meter.bars ? { barPattern: [...doc.meter.bars] } : {}),
     ...(doc.meter.sections?.length
@@ -288,6 +293,7 @@ export function fromSaved(raw: unknown): Parsed {
       : {}),
     ...(Array.isArray(p.notes) ? { staves: readSpans(p.notes) } : {}),
     ...(Array.isArray(p.tiedNotes) ? { tied: readSpans(p.tiedNotes) } : {}),
+    ...(Array.isArray(p.barTiedNotes) ? { barTied: readSpans(p.barTiedNotes) } : {}),
     ...(Array.isArray(p.modulations) && p.modulations.length
       ? {
           sections: (p.modulations as Record<string, unknown>[]).map((m) => ({

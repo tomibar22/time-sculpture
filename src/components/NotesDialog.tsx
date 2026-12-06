@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import * as E from '../engine';
 import type { NotesMode, StaffGuides } from '../engine';
+import type { TieMode } from '../state/notation';
 import { sizeColor } from '../score/colors';
 import { groupWhere } from '../state/chords';
 import { describePulse } from '../state/editing';
 import {
   applyStrokes,
+  barTiedOver,
+  tiesEverywhere,
+  toggleBarTiesOver,
   neighbourTile,
   setNotesMode,
   setTiesEverywhere,
@@ -20,6 +24,11 @@ const MODES: [NotesMode, string][] = [
   ['set', 'Where set'],
   ['all', 'Everywhere'],
   ['off', 'Off'],
+];
+const TIES: [TieMode, string][] = [
+  ['none', 'One note'],
+  ['bars', 'Tied at bars'],
+  ['beats', 'Tied at beats'],
 ];
 const GUIDES: [StaffGuides, string][] = [
   ['pulses', 'Every pulse'],
@@ -82,6 +91,9 @@ export function NotesDialog() {
   const n = where?.n ?? 0;
   const span = id ? E.spanOf(doc, [id]) : null;
   const tied = tiedOver(span);
+  const barTied = barTiedOver(span);
+  const crosses = !!id && E.crossesBarLine(doc, id);
+  const ties = tiesEverywhere();
   const shown =
     mode === 'all' ||
     (mode === 'set' &&
@@ -188,6 +200,12 @@ export function NotesDialog() {
             : 'Sizes, with L for the low drum: 3 3L 3L.'}
         </p>
 
+        {crosses && !tied && (
+          <label className="opt">
+            <input type="checkbox" checked={barTied} onChange={() => toggleBarTiesOver(span)} />
+            <span>Tie it at the bar line (here only)</span>
+          </label>
+        )}
         <label className="opt">
           <input type="checkbox" checked={tied} onChange={() => toggleTiesOver(span)} />
           <span>Tie it at the beat lines (here only)</span>
@@ -196,14 +214,20 @@ export function NotesDialog() {
         <details className="notes-view">
           <summary>Notes in this piece</summary>
           <div className="notes-view-rows">
-            <div className="segs text" role="group" aria-label="Notes shown">
+            <span className="notes-sub" id="notes-shown-h">
+              Notes shown
+            </span>
+            <div className="segs text" role="group" aria-labelledby="notes-shown-h">
               {MODES.map(([m, label]) => (
                 <button key={m} type="button" aria-pressed={mode === m} onClick={() => setNotesMode(m)}>
                   {label}
                 </button>
               ))}
             </div>
-            <div className="segs text" role="group" aria-label="Guides in the staff">
+            <span className="notes-sub" id="notes-guides-h">
+              Guides in the staff
+            </span>
+            <div className="segs text" role="group" aria-labelledby="notes-guides-h">
               {GUIDES.map(([v, label]) => (
                 <button
                   key={v}
@@ -216,13 +240,21 @@ export function NotesDialog() {
               ))}
             </div>
             <div className="notes-ties">
-              <span>Long strokes in the whole piece:</span>
-              <button type="button" onClick={() => setTiesEverywhere(false)}>
-                One note each
-              </button>
-              <button type="button" onClick={() => setTiesEverywhere(true)}>
-                Tied at beat lines
-              </button>
+              <span className="notes-sub" id="notes-ties-h">
+                Long strokes in the whole piece
+              </span>
+              <div className="segs text" role="group" aria-labelledby="notes-ties-h">
+                {TIES.map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={ties === m}
+                    onClick={() => setTiesEverywhere(m)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </details>

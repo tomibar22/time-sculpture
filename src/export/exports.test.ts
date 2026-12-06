@@ -21,7 +21,8 @@ function readMidi(bytes: Uint8Array) {
   let i = 22;
   let tick = 0;
   const on = new Map<number, number>();
-  const notes: { on: number; off: number; pitch: number }[] = [];
+  const notes: { on: number; off: number; pitch: number; ch: number; vel: number }[] = [];
+  const vel = new Map<number, number>();
   const tempi: { tick: number; us: number }[] = [];
   let end = -1;
   while (i < 22 + len) {
@@ -42,9 +43,18 @@ function readMidi(bytes: Uint8Array) {
       i += n;
     } else {
       const pitch = bytes[i++]!;
-      i++;
-      if (status === 0x90) on.set(pitch, tick);
-      else notes.push({ on: on.get(pitch)!, off: tick, pitch });
+      const v = bytes[i++]!;
+      if ((status & 0xf0) === 0x90) {
+        on.set(pitch, tick);
+        vel.set(pitch, v);
+      } else
+        notes.push({
+          on: on.get(pitch)!,
+          off: tick,
+          pitch,
+          ch: (status & 15) + 1,
+          vel: vel.get(pitch)!,
+        });
     }
   }
   return { head, ppq, len, total: bytes.length, notes, tempi, end };
@@ -79,6 +89,49 @@ describe('MIDI export', () => {
       { tick: 0, us: 1_000_000 },
       { tick: 8 * MIDI_PPQ, us: 1_500_000 },
     ]);
+  });
+});
+
+describe('the notation layer in the exports', () => {
+  // 4 beats of 4 pulses: a 6 played 3 3L (accented), a plain 2, then the open space
+  const drumDoc = () => {
+    let d = docFrom(makeMeter(4, 1, 4), [6, 2, '|']);
+    d = E.setStrokes(d, d.items[0]!.id, [3, -3]);
+    return E.setAccents(d, [d.items[0]!.id], true);
+  };
+
+  it('MIDI: every stroke a drum note on channel 10, the accent on the first', () => {
+    const m = readMidi(midiFile(drumDoc(), 'x', 60));
+    const q = MIDI_PPQ / 4;
+    const byOn = [...m.notes].sort((a, b) => a.on - b.on);
+    expect(byOn.map((n) => [n.on, n.pitch, n.ch])).toEqual([
+      [0, 62, 10],
+      [3 * q, 64, 10],
+      [6 * q, 62, 10],
+    ]);
+    expect(byOn.map((n) => n.vel)).toEqual([124, 96, 96]);
+    expect(byOn[0]!.off).toBeLessThanOrEqual(3 * q);
+  });
+
+  it('MusicXML: a percussion staff, stroke by stroke, high above the middle line', () => {
+    const d = parse(musicXml(drumDoc(), 'S', 72));
+    expect(d.querySelector('clef sign')?.textContent).toBe('percussion');
+    expect(d.querySelectorAll('score-instrument')).toHaveLength(2);
+    const notes = [...d.querySelectorAll('note')].filter((n) => n.querySelector('unpitched'));
+    const said = notes.map(
+      (n) =>
+        `${n.querySelector('display-step')?.textContent}${n.querySelector('tie[type="start"]') ? '~' : ''}`,
+    );
+    // 3 (C), 3L (A), the 2 (C): the 3L crosses beat 2 and is tied there, not to the next stroke
+    expect(said.filter((x) => !x.endsWith('~')).join(' ')).toBe('C A C');
+    expect(notes[0]!.querySelector('accent')).not.toBeNull();
+    expect(notes.slice(1).some((n) => n.querySelector('accent'))).toBe(false);
+  });
+
+  it('pieces without strokes export as before (one pitch, channel 1)', () => {
+    const doc = docFrom(makeMeter(4, 1, 4), [6, 2, '|']);
+    expect(parse(musicXml(doc, 'S', 72)).querySelector('clef sign')?.textContent).toBe('G');
+    expect(readMidi(midiFile(doc, 'x', 60)).notes.every((n) => n.ch === 1)).toBe(true);
   });
 });
 

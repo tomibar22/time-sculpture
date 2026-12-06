@@ -1347,7 +1347,9 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
 - **The notes** (`notesOf(doc, mode)`): only eighths, quarters and halves, dotted or not; a pulse
   is always an eighth, whatever the subdivision (proportional, no tuplets). `valuesFor(len)`
   splits a stroke into the fewest, most even values, tied. A long stroke is one note; in a
-  `meter.tied` stretch it is cut at beat lines. Each head sits **on its pulse's tick**.
+  `meter.tied` stretch it is cut at beat lines; in a `meter.barTied` stretch at the bar lines it
+  crosses (both by the stroke's onset; beat ties win). Default: one note, even over a bar line,
+  like the tiles (user's choice). `crossesBarLine(doc, id)`. Each head sits **on its pulse's tick**.
 - **Drawing** (score/staff.ts): `geometry(…, notes)` gives rows with notes a staff of
   `STAFF_H` (62) under the band (`g.staff[r]`, `staffY`; totals / outline go under it). Two
   lines (H / L), guides, beams within a beat and a row, natural stems, dots, accents, ties to the
@@ -1360,9 +1362,19 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   "Notes for this row") shows or hides notes under a tile, selection or range; with the view Off
   it comes back on; with Everywhere a toast says the choice is kept. ⇧N / "Played as…" opens
   `NotesDialog` (presets, a strip whose strokes flip the drum, a typed field ≥ 16 px, "Tie it at
-  the beat lines", the piece's view / guides / ties folded, Previous / Next); editing strokes
+  the bar line" (only when the tile crosses one), "Tie it at the beat lines", the piece's view /
+  guides / ties (One note | Tied at bars | Tied at beats: `setTiesEverywhere(TieMode)`,
+  `tiesEverywhere()` null when mixed) folded, Previous / Next); the bar page of the menu has
+  "Tie notes over its bar line" where notes show (`toggleBarTiesOver`); editing strokes
   shows that tile's notes. A tap on a note flips its drum; a tap on empty staff selects the tile
   above; a drag sweeps a range. ⌥N / the ♪ button (`data-testid="notes-view"`, beside Outline)
   turns the view on and off (on with nothing set = everywhere).
-- File: `FileGroup.strokes`, `notes` and `tiedNotes` (`{fromBeat, toBeat}`). e2e `notes.spec.ts`.
-  Not yet: strokes in MusicXML / MIDI.
+- File: `FileGroup.strokes`, `notes`, `tiedNotes`, `barTiedNotes` (`{fromBeat, toBeat}`). e2e
+  `notes.spec.ts`.
+- **Exports**: strokes are written always (they are the piece; the view only decides what the app
+  plays). MusicXML: a tile is written stroke by stroke (chord and accent on its first); with any
+  low stroke the staff is percussion with two `score-instrument`s, high = C5, low = A4 (above /
+  below the middle line, as in the app). XML keeps conventional ties across beats (it is
+  engraving, not the proportional staff). MIDI: with any strokes the piece is a drum part on
+  channel 10, high `HIGH_DRUM` 62 (mute high conga), low `LOW_DRUM` 64 (low conga), accent
+  velocity 124 on the first stroke; pieces without strokes export as before.

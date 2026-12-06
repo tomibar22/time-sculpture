@@ -1,4 +1,11 @@
-import { notesRegion, notesShownOver, openNotes, toggleNotesOver } from '../state/notation';
+import {
+  barTiedOver,
+  notesRegion,
+  notesShownOver,
+  openNotes,
+  toggleBarTiesOver,
+  toggleNotesOver,
+} from '../state/notation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import * as E from '../engine';
@@ -228,6 +235,18 @@ function Menu({ menu }: { menu: ContextMenuState }) {
           label: notesShownOver(p) ? 'Hide the notes of this row' : 'Notes for this row',
           run: () => toggleNotesOver(p),
         };
+      })(),
+      // where its notes show: a long note leaving the bar may be tied at the bar line
+      ...((): { label: string; run: () => void }[] => {
+        const p = pulsesOfBars(bars.a, bars.b);
+        if (!notesShownOver(p)) return [];
+        const on = barTiedOver(p);
+        return [
+          {
+            label: on ? 'One note over its bar line' : 'Tie notes over its bar line',
+            run: () => toggleBarTiesOver(p),
+          },
+        ];
       })(),
       'sep',
       { label: 'Metre from here…', run: () => set({ meterDialog: { at: barStart } }) },

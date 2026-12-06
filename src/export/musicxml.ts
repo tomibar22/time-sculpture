@@ -1,4 +1,13 @@
-import { barMap, buildGrid, chordOf, EPS, isSpace, repeatsOf, voltaRepeat } from '../engine';
+import {
+  barMap,
+  buildGrid,
+  chordOf,
+  EPS,
+  isSpace,
+  repeatsOf,
+  strokesOf,
+  voltaRepeat,
+} from '../engine';
 import type { Doc } from '../engine';
 
 /**
@@ -7,7 +16,14 @@ import type { Doc } from '../engine';
  * beats with 3, 5, 6 or 7 pulses are tuplets; a group that crosses a beat is tied; silences and
  * the open space are rests. Bars, metric modulations (a new tempo and time signature), repeat
  * signs and endings that sit on bar lines, and named phrase marks (as rehearsal marks) are kept.
+ * A tile played inside (the notation layer's strokes) is written stroke by stroke; when any
+ * stroke is on the low drum the staff is a percussion staff of two drums (high above the middle
+ * line, low below it), as on the app's own staff.
  */
+
+/** General MIDI drums for the two drums (as in the MIDI export): a dry high conga, an open low one. */
+export const HIGH_DRUM = 62;
+export const LOW_DRUM = 64;
 
 /** Divisions per quarter note: divisible by every subdivision 1–8. */
 const DIV = 840;
@@ -51,6 +67,8 @@ interface Piece {
   chord?: string;
   /** An accented group: an accent on its first note. */
   accent?: boolean;
+  /** On the low drum. */
+  low?: boolean;
 }
 
 /** A chord symbol as MusicXML: root + free text when it starts with a note name, else words. */
@@ -72,15 +90,19 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
   const bm = barMap(doc.meter);
   const sd = doc.meter.subdivision;
 
-  // what every pulse belongs to: the index of its item, and whether that item sounds
+  // what every pulse belongs to: a stroke (a sounding group is one or more), or a silence
+  const units: { item: number; stroke: number; low: boolean; sound: boolean }[] = [];
   const owner: number[] = [];
   doc.items.forEach((x, i) => {
-    for (let n = 0; n < x.n; n++) owner.push(i);
+    const sound = !isSpace(x) && x.kind === 'sound';
+    const strokes = sound ? strokesOf(doc, x.id) : [x.n];
+    strokes.forEach((v, j) => {
+      units.push({ item: i, stroke: j, low: v < 0, sound });
+      for (let n = 0; n < Math.abs(v); n++) owner.push(units.length - 1);
+    });
   });
-  const sounds = (i: number) => {
-    const x = doc.items[i];
-    return !!x && !isSpace(x) && x.kind === 'sound';
-  };
+  const sounds = (u: number) => !!units[u]?.sound;
+  const drums = units.some((u) => u.sound && u.low);
 
   /** The notes and rests of one beat. */
   const beatPieces = (b: number): Piece[] => {
@@ -96,6 +118,9 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
       while (j1 < d && (snd ? owner[k0 + j1] === it : !sounds(owner[k0 + j1]!))) j1++;
       const first = snd && owner[k0 + j0 - 1] !== it;
       const last = snd && owner[k0 + j1] !== it;
+      const unit = units[it]!;
+      const head = first && unit.stroke === 0; // the group's own first note
+      const groupId = doc.items[unit.item]!.id;
       // cut the run into writable values (5 pulses = 4 tied to 1)
       let left = j1 - j0;
       const whole = left === d;
@@ -114,8 +139,9 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
           sound: snd,
           tieIn: snd && (pi > 0 || !first),
           tieOut: snd && (pi < parts.length - 1 || !last),
-          chord: snd && first && pi === 0 ? chordOf(doc, doc.items[it]!.id) : undefined,
-          accent: snd && first && pi === 0 && !!doc.accents?.[doc.items[it]!.id],
+          chord: snd && head && pi === 0 ? chordOf(doc, groupId) : undefined,
+          accent: snd && head && pi === 0 && !!doc.accents?.[groupId],
+          low: snd && unit.low,
         }),
       );
       j0 = j1;
@@ -144,10 +170,15 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
     return [
       p.chord ? harmony(p.chord) : '',
       '      <note>',
-      p.sound ? '        <pitch><step>B</step><octave>4</octave></pitch>' : '        <rest/>',
+      !p.sound
+        ? '        <rest/>'
+        : drums
+          ? `        <unpitched><display-step>${p.low ? 'A' : 'C'}</display-step><display-octave>${p.low ? 4 : 5}</display-octave></unpitched>`
+          : '        <pitch><step>B</step><octave>4</octave></pitch>',
       `        <duration>${(DIV / p.d) * p.j}</duration>`,
       p.tieIn ? '        <tie type="stop"/>' : '',
       p.tieOut ? '        <tie type="start"/>' : '',
+      p.sound && drums ? `        <instrument id="P1-I${p.low ? 2 : 1}"/>` : '',
       '        <voice>1</voice>',
       `        <type>${type}</type>`,
       dot ? '        <dot/>' : '',
@@ -205,7 +236,11 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
       if (bar === 0) lines.push(`        <divisions>${DIV}</divisions>`);
       lines.push(
         `        <time><beats>${barSize}</beats><beat-type>4</beat-type></time>`,
-        bar === 0 ? '        <clef><sign>G</sign><line>2</line></clef>' : '',
+        bar !== 0
+          ? ''
+          : drums
+            ? '        <clef><sign>percussion</sign></clef>'
+            : '        <clef><sign>G</sign><line>2</line></clef>',
         '      </attributes>',
       );
     }
@@ -263,7 +298,16 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
   <work><work-title>${esc(title || 'Untitled')}</work-title></work>
   <identification><encoding><software>Time Sculpture</software></encoding></identification>
   <part-list>
-    <score-part id="P1"><part-name>Rhythm</part-name></score-part>
+    <score-part id="P1"><part-name>Rhythm</part-name>${
+      drums
+        ? `
+      <score-instrument id="P1-I1"><instrument-name>High drum</instrument-name></score-instrument>
+      <score-instrument id="P1-I2"><instrument-name>Low drum</instrument-name></score-instrument>
+      <midi-instrument id="P1-I1"><midi-channel>10</midi-channel><midi-unpitched>${HIGH_DRUM + 1}</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-I2"><midi-channel>10</midi-channel><midi-unpitched>${LOW_DRUM + 1}</midi-unpitched></midi-instrument>
+    `
+        : ''
+    }</score-part>
   </part-list>
   <part id="P1">
 ${measures.join('\n')}

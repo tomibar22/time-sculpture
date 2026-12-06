@@ -7,6 +7,7 @@ import { setSubdivision, appendBars } from '../ops/meter';
 import { sliceRange, fillRange } from '../ops/range';
 import {
   carryStrokes,
+  crossesBarLine,
   cutStrokes,
   fitStrokes,
   flipStroke,
@@ -182,6 +183,28 @@ describe('the notes', () => {
       [12, 6],
     ]);
     expect(g2t.map((n) => n.head)).toEqual([true, false]);
+  });
+
+  it('ties at the bar lines only where asked (a stroke that begins in the stretch)', () => {
+    // 4 beats × 2 bars of 2 pulses: a 6 from pulse 4 crosses the bar line at pulse 8
+    const d = docFrom(makeMeter(4, 2, 2), [4, 6, '|']);
+    const of = (x: Doc) => notesOf(x, 'all').filter((n) => n.id === 'g2').map((n) => [n.k, n.len]);
+    expect(of(d)).toEqual([[4, 6]]); // one note, like its tile
+    expect(crossesBarLine(d, 'g2')).toBe(true);
+    expect(crossesBarLine(d, 'g1')).toBe(false);
+    const bars = toggleSpan(d, 'barTied', 4, 8).doc; // the bar it begins in
+    expect(of(bars)).toEqual([
+      [4, 4],
+      [8, 2],
+    ]);
+    // a stretch that holds only the bar after it: the stroke begins outside, so no tie
+    expect(of(toggleSpan(d, 'barTied', 8, 16).doc)).toEqual([[4, 6]]);
+    // beat ties win: cut at every beat line
+    expect(of(toggleSpan(bars, 'tied', 0, 16).doc)).toEqual([
+      [4, 2],
+      [6, 2],
+      [8, 2],
+    ]);
   });
 
   it('keeps every stretch on pulses through meter changes', () => {

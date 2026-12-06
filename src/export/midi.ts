@@ -7,7 +7,9 @@ import {
   pitchForSize,
   playOrder,
   sectionAt,
+  strokesOf,
 } from '../engine';
+import { HIGH_DRUM, LOW_DRUM } from './musicxml';
 import type { Doc } from '../engine';
 
 /**
@@ -16,6 +18,10 @@ import type { Doc } from '../engine';
  * tones. Time is written in the piece's own beats (quarter notes), so every subdivision from 1:1
  * to 8:1 is exact, and a metric modulation is a tempo change (with its bar size as the time
  * signature). Opens in any DAW or notation program.
+ *
+ * A piece with tiles played inside (the notation layer's strokes) is a drum track instead: every
+ * stroke a note on channel 10, the high drum a dry high conga, the low drum an open low conga
+ * (General MIDI), so it opens as a drum part with the two drums on their own lines.
  */
 
 /** Ticks per beat: divisible by every subdivision 1–8. */
@@ -69,18 +75,37 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
   };
 
   // the sounding groups in written time
-  const sounds: { t0: number; t1: number; n: number; boom: boolean }[] = [];
+  const drums = Object.keys(doc.strokes ?? {}).length > 0;
+  const sounds: { t0: number; t1: number; note: number; boom: boolean }[] = [];
   let k = 0;
   for (const x of doc.items) {
-    if (!isSpace(x) && x.kind === 'sound')
-      sounds.push({
-        t0: grid.times[k]!,
-        t1: grid.times[k + x.n]!,
-        n: x.n,
-        boom: !!doc.accents?.[x.id],
-      });
+    if (!isSpace(x) && x.kind === 'sound') {
+      const boom = !!doc.accents?.[x.id];
+      if (!drums)
+        sounds.push({
+          t0: grid.times[k]!,
+          t1: grid.times[k + x.n]!,
+          note: noteOf(pitchForSize(x.n)),
+          boom,
+        });
+      else {
+        // stroke by stroke; the accent on the group's first
+        let a = k;
+        strokesOf(doc, x.id).forEach((v, j) => {
+          const n = Math.abs(v);
+          sounds.push({
+            t0: grid.times[a]!,
+            t1: grid.times[a + n]!,
+            note: v < 0 ? LOW_DRUM : HIGH_DRUM,
+            boom: boom && j === 0,
+          });
+          a += n;
+        });
+      }
+    }
     k += x.n;
   }
+  const [on_, off_] = drums ? [0x99, 0x89] : [0x90, 0x80];
 
   let out = 0; // beats written so far
   let section = -1;
@@ -100,9 +125,8 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
       if (mutedAt(doc.meter, s.t0)) continue; // a muted stretch is not heard
       const on = tick(out + s.t0 - span.a);
       const off = Math.max(on + 1, tick(out + Math.min(s.t1, span.b) - span.a) - 8);
-      const note = noteOf(pitchForSize(s.n));
-      evs.push({ tick: on, rank: 2, bytes: [0x90, note, s.boom ? 124 : 96] });
-      evs.push({ tick: off, rank: 1, bytes: [0x80, note, 0] });
+      evs.push({ tick: on, rank: 2, bytes: [on_, s.note, s.boom ? 124 : 96] });
+      evs.push({ tick: off, rank: 1, bytes: [off_, s.note, 0] });
     }
     out += span.b - span.a;
   }
