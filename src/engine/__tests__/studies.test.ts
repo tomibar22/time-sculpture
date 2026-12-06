@@ -4,9 +4,11 @@ import pillai from '../../../docs/studies/tail-pillai.timesculpture.json';
 import viswanathan from '../../../docs/studies/kuraippu-viswanathan.timesculpture.json';
 import compound from '../../../docs/studies/compound-mora.timesculpture.json';
 import mani from '../../../docs/studies/expanding-mani.timesculpture.json';
+import mani2 from '../../../docs/studies/yati-four-mani.timesculpture.json';
 import { patternLandings } from '../land';
 import { expandingOf, expandingTrades, phrasesOf } from '../expanding';
 import { shapeFills, shapeOf } from '../shapes';
+import { rebalances, statementsOf } from '../yati';
 import { halvings } from '../longforms';
 import { outlineOf } from '../outline';
 
@@ -101,5 +103,41 @@ describe('study 7: expanding phrases (Karaikudi R. Mani)', () => {
     const turned = expandingTrades(t).find((r) => r.label.includes('contracting'))!;
     expect(sum(turned.sizes)).toBe(84);
     expect(turned.sizes.slice(0, 8)).toEqual([7, 1, 4, 2, 4, 3, 4, 4]);
+  });
+});
+
+describe('study 8: four statements, 5 6 7 8 around 6½ (Karaikudi R. Mani)', () => {
+  const t = sizes(mani2);
+  it('5 5 5 · 2 · 6 6 6 · 2 · 7 7 7 · 2 · 8 8 8: a widening yati said four times', () => {
+    expect(sum(t)).toBe(84);
+    expect(statementsOf(t)).toMatchObject({ k: 4, xs: [5, 6, 7, 8], gap: [2] });
+    expect(shapeOf(t)).toEqual({
+      family: 'yati',
+      label: 'Widening 5 → 6 → 7 → 8 · X X X, 2 between',
+    });
+    expect(outlineOf(t).map((s) => [s.a, s.b])).toEqual([
+      [0, 15],
+      [17, 35],
+      [37, 58],
+      [60, 84],
+    ]);
+  });
+  it('the same sum shared out again: 8 7 6 5, 6 7 7 6, …, all = 4×6½', () => {
+    const r = rebalances([5, 6, 7, 8]);
+    expect(r.map((x) => x.xs.join(' '))).toContain('8 7 6 5');
+    expect(r.map((x) => x.xs.join(' '))).toContain('6 7 7 6');
+    expect(r.every((x) => x.sum.endsWith('= 4×6½'))).toBe(true);
+  });
+  it('Fill builds it, Land gives it back from its first statement', () => {
+    expect(
+      shapeFills(84, [2, 5, 6, 7, 8], 400).some((f) => f.sizes.join(' ') === t.join(' ')),
+    ).toBe(true);
+    const l = find(84, [5, 5, 5], 'yati4', t)!;
+    // first among the four-statement ways (its own group in Land)
+    expect(
+      patternLandings(84, [5, 5, 5], { beat: 6 }).find((w) => w.kind === 'yati4')?.sizes,
+    ).toEqual(t);
+    expect(l).toMatchObject({ lead: 0, times: 4, gap: 2 });
+    expect(l.note).toContain('5+6+7+8 = 4×6½');
   });
 });

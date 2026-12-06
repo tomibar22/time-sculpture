@@ -228,32 +228,50 @@ export interface Rebalance {
   sum: string;
 }
 
+/** "3×7", or "4×6½" when the mean falls between two sizes (an even number of statements). */
+export function meanText(S: number, k: number): string {
+  const m = S / k;
+  if (Number.isInteger(m)) return `${k}×${m}`;
+  return Number.isInteger(2 * m) ? `${k}×${Math.floor(m)}½` : `${S}`;
+}
+
+/** Offsets of xs from their mean, in half sizes (four statements can have a mean of 6½: 5 6 7 8
+ * = −3 −1 1 3 halves); null when the mean is not whole (or, for four, half). */
+function halfOffsets(xs: readonly number[]): { m2: number; off: number[] } | null {
+  const k = xs.length;
+  const S = xs.reduce((a, b) => a + b, 0);
+  if ((k === 4 ? 2 * S : S) % k) return null;
+  const m2 = (2 * S) / k;
+  return { m2, off: xs.map((x) => 2 * x - m2) };
+}
+
 /**
  * The statements' main sizes shared out again with the same sum (so the passage keeps its
- * length and its landing): even (all the mean), and every balance shape, d = 1–3, sizes 1–max.
+ * length and its landing): even (all the mean), and every balance shape, d = ½–3, sizes 1–max.
+ * With an even number of statements the mean may fall between two sizes (5 6 7 8 around 6½).
  * The xs as they are are left out.
  */
 export function rebalances(xs: readonly number[], max = 16): Rebalance[] {
   const k = xs.length;
   const S = xs.reduce((a, b) => a + b, 0);
-  if (S % k) return [];
-  const m = S / k;
+  const h = halfOffsets(xs);
+  if (!h) return [];
   const out: Rebalance[] = [];
   const seen = new Set([xs.join(' ')]);
   const put = (v: number[], name: string) => {
     const key = v.join(' ');
-    if (seen.has(key) || v.some((x) => x < 1 || x > max)) return;
+    if (seen.has(key) || v.some((x) => !Number.isInteger(x) || x < 1 || x > max)) return;
     seen.add(key);
-    out.push({ xs: v, name, sum: `${v.join('+')} = ${k}×${m}` });
+    out.push({ xs: v, name, sum: `${v.join('+')} = ${meanText(S, k)}` });
   };
   put(
-    xs.map(() => m),
+    xs.map(() => h.m2 / 2),
     'Even',
   );
   for (const b of BALANCES[k] ?? [])
-    for (let d = 1; d <= 3; d++)
+    for (let d2 = 1; d2 <= 6; d2++)
       put(
-        b.steps.map((s) => m + s * d),
+        b.steps.map((st) => (h.m2 + st * d2) / 2),
         b.name,
       );
   return out;
@@ -262,15 +280,14 @@ export function rebalances(xs: readonly number[], max = 16): Rebalance[] {
 /** The name of the way xs share out their mean ("Widening"), or null when it has none. */
 export function balanceName(xs: readonly number[]): string | null {
   const k = xs.length;
-  const S = xs.reduce((a, b) => a + b, 0);
-  if (S % k) return null;
-  const m = S / k;
-  const off = xs.map((x) => x - m);
+  const h = halfOffsets(xs);
+  if (!h) return null;
+  const { off } = h;
   if (off.every((o) => o === 0)) return 'Even';
   for (const b of BALANCES[k] ?? []) {
-    const i = b.steps.findIndex((s) => s !== 0);
+    const i = b.steps.findIndex((st) => st !== 0);
     const d = off[i]! / b.steps[i]!;
-    if (Number.isInteger(d) && d > 0 && b.steps.every((s, j) => s * d === off[j])) return b.name;
+    if (Number.isInteger(d) && d > 0 && b.steps.every((st, j) => st * d === off[j])) return b.name;
   }
   return null;
 }
@@ -379,18 +396,52 @@ export function yatiFills(R: number, sizes: readonly number[], limit = 60): numb
             }
         }
       }
-  // the fewest tiles first, then the studied cell's growth (longer cells) last
-  return out.sort((a, b) => a.length - b.length).slice(0, limit);
+  const four: number[][] = [];
+  // four statements of one stroke said n times (study 8, Mani: 5 5 5 · 2 · 6 6 6 · 2 · 7 7 7 ·
+  // 2 · 8 8 8), the mean maybe between two sizes, one gap stroke between or before each
+  for (const n of [3, 2, 4])
+    for (const G of S)
+      for (const before of [false, true]) {
+        const room = R - (before ? 4 : 3) * G;
+        if (room <= 0 || (2 * room) % (4 * n)) continue;
+        const m2 = (2 * room) / (4 * n);
+        for (const b of BALANCES[4]!)
+          for (let d2 = 1; d2 <= 6; d2++) {
+            const xs = b.steps.map((st) => (m2 + st * d2) / 2);
+            if (!xs.every((x) => Number.isInteger(x) && ok.has(x) && x !== G)) continue;
+            const st: Statements = {
+              k: 4,
+              cell: Array<number>(n).fill(xs[0]!),
+              slots: Array.from({ length: n }, (_, i) => i),
+              xs,
+              gap: [G],
+              before,
+              cut: false,
+            };
+            const t = sayStatements(st, xs);
+            const key = t.join(' ');
+            if (seen.has(key) || !yatiLabel(t)) continue;
+            seen.add(key);
+            four.push(t);
+          }
+      }
+  // the fewest tiles first, then the studied cell's growth (longer cells) last; the four
+  // statements have their own share, so the short three-statement ones never crowd them out
+  return [
+    ...out.sort((a, b) => a.length - b.length).slice(0, limit),
+    ...four.slice(0, Math.ceil(limit / 3)),
+  ];
 }
 
 /** The name of a yati fill: "Widening 5 → 7 → 9 · X 3 X X 3 X X X 6", or null. */
 export function yatiLabel(t: readonly number[]): string | null {
   // three cells of three tiles at least (the last may lose its tile to the 1)
   if (t.length < 8) return null;
-  const st = statementsOf(t, [3]);
+  const st = statementsOf(t, [3, 4]);
   if (!st || st.xs.every((x) => x === st.xs[0])) return null;
-  // a cell of three tiles at least, one of them fixed (2 3 2 4 2 5 reads better as a refrain)
-  if (st.cell.length < 3 || st.slots.length >= st.cell.length) return null;
+  // a cell of three tiles at least, one of them fixed (2 3 2 4 2 5 reads better as a refrain),
+  // or strokes of the main size alone with a gap between (Mani's 5 5 5 · 2 · 6 6 6 · 2 · …)
+  if (st.cell.length < 3 || (st.slots.length >= st.cell.length && !st.gap.length)) return null;
   // only a named way of sharing out (an accidental reading of a random fill is no yati)
   const name = balanceName(st.xs);
   if (!name) return null;

@@ -1273,6 +1273,13 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   …", checked before `additive`); Land kind `expanding` (the pattern = the first phrase, its last
   1–2 tiles the cell); `outlineOf` reads the phrases before trying a korvai; Vary → Balanced
   `expandingTrades` (turned round, head ↔ cells).
+- **Four statements around a half mean** (study 8, Mani, `docs/studies/yati-four-mani.md`:
+  5 5 5 · 2 · 6 6 6 · 2 · 7 7 7 · 2 · 8 8 8 = 4×6½): `rebalances` / `balanceName` count in half
+  sizes when k = 4 (`halfOffsets`, `meanText` "4×6½"); `yatiLabel` reads k 3 or 4 and accepts a
+  cell of the main size alone when there is a gap; `yatiFills` builds four statements of 2–4
+  strokes with one gap stroke (their own share of the list); Land's `yatiWays` also says the
+  cell four times, kind `yati4` (its own group "Yati ×4" after Yati; no Even: that is
+  `gapped`), ranked exact / begun as written / widening or narrowing / smallest step / short gap.
 - **Vary → Keep the ending** (`vary-rhyme`): locks the last ⌈n/3⌉ tiles (a kaida's rhyme).
 
 

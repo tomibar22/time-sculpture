@@ -1,0 +1,153 @@
+{
+  "format": "time-sculpture",
+  "version": 2,
+  "title": "Four statements 5 6 7 8 (Karaikudi R. Mani)",
+  "tempo": 54,
+  "beatsPerCycle": 7,
+  "cycles": 2,
+  "subdivision": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6
+  ],
+  "start": [
+    {
+      "pulses": 5
+    },
+    {
+      "pulses": 5
+    },
+    {
+      "pulses": 5
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 6
+    },
+    {
+      "pulses": 6
+    },
+    {
+      "pulses": 6
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 8
+    },
+    {
+      "pulses": 8
+    },
+    {
+      "pulses": 8
+    }
+  ],
+  "ending": [],
+  "layout": {
+    "cyclesPerRow": 1,
+    "breaks": []
+  },
+  "sounds": [
+    {
+      "at": 0,
+      "length": 0.833333,
+      "pulses": 5
+    },
+    {
+      "at": 0.833333,
+      "length": 0.833333,
+      "pulses": 5
+    },
+    {
+      "at": 1.666667,
+      "length": 0.833333,
+      "pulses": 5
+    },
+    {
+      "at": 2.5,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 2.833333,
+      "length": 1,
+      "pulses": 6
+    },
+    {
+      "at": 3.833333,
+      "length": 1,
+      "pulses": 6
+    },
+    {
+      "at": 4.833333,
+      "length": 1,
+      "pulses": 6
+    },
+    {
+      "at": 5.833333,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 6.166667,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 7.333333,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 8.5,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 9.666667,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 10,
+      "length": 1.333333,
+      "pulses": 8
+    },
+    {
+      "at": 11.333333,
+      "length": 1.333333,
+      "pulses": 8
+    },
+    {
+      "at": 12.666667,
+      "length": 1.333333,
+      "pulses": 8
+    }
+  ]
+}

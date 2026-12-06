@@ -28,6 +28,7 @@ const HEADS: Record<E.LandingKind, [string, string]> = {
   repeat: ['Repeated', 'so many times'],
   tihai: ['Tihai', 'three times, a gap between'],
   yati: ['Yati', 'three times, the main size changing, the landing kept'],
+  yati4: ['Yati ×4', 'four times: the mean may fall between two sizes (5 6 7 8 = 4×6½)'],
   speeds: ['Speeds', 'the same strokes faster and faster (or slower)'],
   expanding: ['Expanding', 'each time the phrase before and a cell a step longer'],
   korvai: ['Korvai', 'a yati of strokes drawn into a mora'],
@@ -47,6 +48,7 @@ const ORDER: E.LandingKind[] = [
   'repeat',
   'tihai',
   'yati',
+  'yati4',
   'speeds',
   'expanding',
   'gati',
@@ -65,6 +67,7 @@ const rankOf = (k: E.LandingKind) => ORDER.indexOf(k);
 const NOTED = new Set<E.LandingKind>([
   'shape',
   'yati',
+  'yati4',
   'speeds',
   'expanding',
   'gati',
