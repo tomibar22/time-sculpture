@@ -161,6 +161,16 @@ export function warpRow(
     }
     extra = next;
   }
+  // more than the row holds: the room is shared out, so the row still ends where it should and
+  // a quarter of it stays proportional (the notes then sit closer than they would like)
+  const fixedTotal = fixed.reduce((a, v) => a + v, 0);
+  const extraTotal = extra.reduce((a, v) => a + v, 0);
+  const allowed = Math.max(0, width * 0.75 - fixedTotal);
+  if (extraTotal > allowed) {
+    const f = allowed / extraTotal;
+    extra = extra.map((v) => v * f);
+  }
+  bw = Math.max(0.5, (width - fixedTotal - extra.reduce((a, v) => a + v, 0)) / Math.max(nb, EPS));
   const kt: number[] = [];
   const kx: number[] = [];
   const kl: number[] = [];

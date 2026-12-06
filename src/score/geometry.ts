@@ -8,11 +8,12 @@ import {
   keyAt,
   melodySpans,
   nearestPulse,
+  notesOf,
   staffNotes,
   staffOver,
   totalLevels,
 } from '../engine';
-import type { Doc, Grid, Item, NotesMode } from '../engine';
+import type { Doc, Grid, Item, Note, NotesMode } from '../engine';
 import { rowLayout } from './rows';
 import {
   flaggedOf,
@@ -25,7 +26,7 @@ import {
   startRoom,
   warpRow,
 } from './spacing';
-import type { Room } from './spacing';
+import type { Onset, Room } from './spacing';
 
 /** Layout constants (CSS pixels). */
 /**
@@ -64,6 +65,8 @@ export interface Row {
   kx?: number[];
   /** Per knot: x where the room made before it begins (a clef, a key: drawn from there). */
   kl?: number[];
+  /** The beat width before any room was made (how dense the row is, for the drum staff). */
+  pw?: number;
 }
 
 /** x of time t in a row (canvas px). */
@@ -185,7 +188,8 @@ export function geometry(
   const staff = rows.map((r) => (staffOver(doc, notes, r.b0, r.b0 + r.nb) ? STAFF_H : 0));
   const grid = buildGrid(doc.meter);
   const mel = rows.map((r) => (melodySpans(doc, melody, r.b0, r.b0 + r.nb).length ? MEL_H : 0));
-  if (mel.some((h) => h)) spaceRows(doc, grid, rows, mel, melody);
+  if (mel.some((h) => h) || staff.some((h) => h))
+    spaceRows(doc, grid, rows, mel, melody, staff, notes);
   const tops: number[] = [L.top];
   for (let r = 0; r < rows.length; r++)
     tops.push(tops[r]! + stride + names[r]! + staff[r]! + mel[r]!);
@@ -212,13 +216,31 @@ export function geometry(
 }
 
 /** Rows with the melody's staff make room for its clefs, keys and accidentals (spacing.ts). */
-function spaceRows(doc: Doc, grid: Grid, rows: Row[], mel: number[], mode: NotesMode) {
-  const pieces = staffNotes(doc);
+function spaceRows(
+  doc: Doc,
+  grid: Grid,
+  rows: Row[],
+  mel: number[],
+  mode: NotesMode,
+  staff: number[],
+  drumMode: NotesMode,
+) {
+  const pieces = mel.some((h) => h) ? staffNotes(doc) : [];
   const flagged = flaggedOf(pieces);
+  const drums = staff.some((h) => h) ? drumOnsets(notesOf(doc, drumMode)) : [];
   const { times } = grid;
   const pulse = (t: number) => nearestPulse(grid, t);
   rows.forEach((row, r) => {
-    if (!mel[r]) return;
+    const mine = drums.filter((o) => o.k >= row.k0 && o.k < row.k1);
+    if (!mel[r]) {
+      // the drum staff alone: room for each note's head, dot and flag (user report: heads,
+      // dots and flags ran into each other in dense rows)
+      if (!staff[r] || !mine.length) return;
+      const w = warpRow(grid, row.k0, row.k1, L.margin, row.nb * row.bw, [], mine);
+      row.pw = row.bw;
+      Object.assign(row, w);
+      return;
+    }
     const spans = melodySpans(doc, mode, row.b0, row.b0 + row.nb);
     const inSpan = (t: number) => spans.some((s) => t >= s.a - EPS && t < s.b - EPS);
     const rooms: Room[] = [];
@@ -237,17 +259,62 @@ function spaceRows(doc: Doc, grid: Grid, rows: Row[], mel: number[], mode: Notes
       if (k > row.k0 && k < row.k1 && inSpan(v.at) && !starts.has(k))
         rooms.push({ k, px: 0.35 * SP + SMALL_CLEF_W + 0.35 * SP });
     }
-    const mine = pieces.filter((p) => p.k >= row.k0 && p.k < row.k1 && inSpan(times[p.k]!));
+    const mineMel = pieces.filter((p) => p.k >= row.k0 && p.k < row.k1 && inSpan(times[p.k]!));
     const bm = barMap(doc.meter);
     const bars = new Set(bm.barStarts.map((b) => grid.pre[b]!).filter((k) => k > row.k0));
-    const onsets = onsetsOf(wholeRests(doc, grid, mine), flagged, bars);
+    const onsets = mergeOnsets(
+      onsetsOf(wholeRests(doc, grid, mineMel), flagged, bars),
+      staff[r] ? mine : [],
+    );
     const width = row.nb * row.bw;
+    row.pw = row.bw;
     const w = warpRow(grid, row.k0, row.k1, L.margin, width, rooms, onsets);
     row.kt = w.kt;
     row.kx = w.kx;
     row.kl = w.kl;
     row.bw = w.bw;
   });
+}
+
+/**
+ * What each drum note needs (staff.ts draws them): its head on the pulse's tick, a dot after it,
+ * a flag when it is a lone eighth (eighths side by side in a beat are beamed).
+ */
+export function drumOnsets(notes: readonly Note[]): Onset[] {
+  const out: Onset[] = [];
+  notes.forEach((n, i) => {
+    const prev = notes[i - 1];
+    const next = notes[i + 1];
+    const beamed =
+      n.len === 1 &&
+      ((prev?.len === 1 && prev.k + 1 === n.k && prev.beat === n.beat) ||
+        (next?.len === 1 && n.k + 1 === next.k && next.beat === n.beat));
+    let right = DRUM_HEAD;
+    if (n.dotted) right = Math.max(right, 11.5);
+    if (n.len === 1 && !beamed) right = Math.max(right, 13);
+    const last = out[out.length - 1];
+    if (last && last.k === n.k) last.right = Math.max(last.right, right);
+    else out.push({ k: n.k, left: DRUM_HEAD, right });
+  });
+  return out;
+}
+/** Half a drum note's head (the tilted ellipse of staff.ts). */
+const DRUM_HEAD = 5.6;
+
+/** Two staves' needs at the same pulses: the larger of each. */
+function mergeOnsets(a: readonly Onset[], b: readonly Onset[]): Onset[] {
+  if (!b.length) return [...a];
+  const by = new Map<number, Onset>();
+  for (const o of [...a, ...b]) {
+    const was = by.get(o.k);
+    by.set(
+      o.k,
+      was
+        ? { k: o.k, left: Math.max(was.left, o.left), right: Math.max(was.right, o.right) }
+        : { ...o },
+    );
+  }
+  return [...by.values()].sort((x, y) => x.k - y.k);
 }
 
 /**
@@ -445,7 +512,7 @@ export function hitBoundary(
   const h = hit(g, x, y);
   if (h.zone !== 'tiles') return null;
   const d = g.grid.pre[h.beat + 1]! - g.grid.pre[h.beat]!;
-  const pw = g.rows[h.r]!.bw / d;
+  const pw = (g.rows[h.r]!.pw ?? g.rows[h.r]!.bw) / d;
   let best: Boundary | null = null;
   // fingers get a wider grab, but never more than ~half a pulse so narrow tiles stay tappable
   let bd = touch ? Math.max(7, Math.min(15, pw * 0.42)) : Math.max(6, Math.min(11, pw * 0.32));
@@ -476,7 +543,7 @@ export function edgeSlot(g: Geo, x: number, y: number, touch = false): number | 
   if (h.zone !== 'tiles') return null;
   const row = g.rows[h.r]!;
   const reach = touch ? 14 : 8;
-  const pulseW = (beat: number) => row.bw / (g.grid.pre[beat + 1]! - g.grid.pre[beat]!);
+  const pulseW = (beat: number) => (row.pw ?? row.bw) / (g.grid.pre[beat + 1]! - g.grid.pre[beat]!);
   // the gutters left and right of every row belong to the caret: the row's start and end
   if (x < L.margin) return row.k0;
   const endX = rowEndX(g, h.r);

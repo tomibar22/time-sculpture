@@ -211,7 +211,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     const top = rowTop(g, r);
     const ty = tileY(g, r);
     const by = bandY(g, r);
-    const bw = row.bw;
+    const bw = row.pw ?? row.bw; // the row's average beat width (density), not the scale between knots
     const showNumbers = bw >= 15;
     const xAt = (t: number) => rowX(row, t);
     const rowW = rowX(row, row.b0 + row.nb) - L.margin;
@@ -594,7 +594,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
       const ty = tileY(g, p.r);
       const on = s.activeBoundary === b.key || s.hoverBoundary === b.key;
       if (b.kind === 'line') {
-        if (!on && g.rows[p.r]!.bw / maxD < 9) continue;
+        if (!on && (g.rows[p.r]!.pw ?? g.rows[p.r]!.bw) / maxD < 9) continue;
         // at rest a line's handle is a slim, quiet mark (a row of them was louder than the
         // tiles); it takes its full size under the pointer or the finger
         c.fillStyle = on ? P.fg : P.card;

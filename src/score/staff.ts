@@ -67,7 +67,7 @@ function readable(g: Geo, r: number): boolean {
   const b1 = Math.ceil(row.b0 + row.nb - EPS);
   for (let b = b0; b < b1; b++) {
     const d = pre[b + 1]! - pre[b]!;
-    if (row.bw / d < MIN_PULSE) return false;
+    if ((row.pw ?? row.bw) / d < MIN_PULSE) return false;
   }
   return true;
 }
@@ -119,7 +119,7 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
           c.fillRect(x - (down ? 0.75 : 0.5), top + 4, down ? 1.5 : 1, STAFF_H - 10);
         } else {
           const d = pre[b + 1]! - pre[b]!;
-          if (guides === 'beats' || row.bw / d < 4) continue;
+          if (guides === 'beats' || (row.pw ?? row.bw) / d < 4) continue;
           c.fillStyle = P.line;
           c.globalAlpha = 1;
           c.fillRect(x - 0.5, top + 10, 1, STAFF_H - 22);
