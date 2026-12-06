@@ -503,8 +503,9 @@ export function Help() {
               subdivisions, empty), Duplicate, or Surprise me (a meter and a shaped phrase that
               already lands on 1, to answer or bend). Save and share: a PDF or a picture of the
               sheet; MusicXML for Dorico, Sibelius or MuseScore (the rhythm as notes on one pitch,
-              ready to be given notes; tuplets, ties, bars, modulations, repeats on bar lines); MIDI
-              as it is heard; JSON, the composition itself; a share link. <b>Back up everything</b>
+              ready to be given notes; tuplets, ties, bars, modulations, repeats on bar lines; the
+              melody, when there is one, as a part of its own above it, with its keys and clefs);
+              MIDI as it is heard (the melody on channel 2); JSON, the composition itself; a share link. <b>Back up everything</b>
               saves the whole library as one file; Open a file brings a composition or a backup in
               (nothing is ever replaced).
             </p>

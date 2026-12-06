@@ -64,10 +64,20 @@ next digit writes.
 A plain sine per note (`playPitch`, audio/voices.ts): a soft attack, a slow fall, a soft release,
 chords shared out. It sounds with the drums (both layers), where the staff is shown.
 
+## Exports
+
+- **MusicXML**: a part "Melody" (P2) above "Rhythm" (P1), only when there is a melody: real
+  pitches, chords (`<chord/>`), keys (`<key>` with its mode) and clefs at the start and wherever
+  they change (inside a bar too; a change inside a held note waits for the next note), ties over
+  beat and bar lines, tuplets for beats of 3, 5, 6, 7 like the rhythm, accidentals as the app
+  shows them (`<accidental>`: a sign holds to the bar line, a key change starts afresh). Tempo and
+  rehearsal marks in the top part only; repeats, endings and double bars in both.
+- **MIDI**: channel 2, the real pitch of every note of a chord, played out with the repeats,
+  muted stretches left out. Whatever the view shows: the file is the piece.
+- **JSON / share link / backup**: `melody`, `melodyStaff`, `keys`, `clefs` (docs/file-format.md).
+
 ## Still to come
 
-- MusicXML and MIDI with the melody (a second part / channel 1 with real pitches, key, clef,
-  accidentals).
 - Transposing has no menu of its own yet: select a range and use ↑ ↓ (in the key), ⇧↑ ⇧↓
   (semitones, for music where the key is not what matters) or ⌘↑ ⌘↓ (octaves); the pitch pad's
   ▲ ▼ 8↑ 8↓ do the same with a range selected.

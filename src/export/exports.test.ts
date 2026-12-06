@@ -44,16 +44,17 @@ function readMidi(bytes: Uint8Array) {
     } else {
       const pitch = bytes[i++]!;
       const v = bytes[i++]!;
+      const key = (status & 15) * 128 + pitch;
       if ((status & 0xf0) === 0x90) {
-        on.set(pitch, tick);
-        vel.set(pitch, v);
+        on.set(key, tick);
+        vel.set(key, v);
       } else
         notes.push({
-          on: on.get(pitch)!,
+          on: on.get(key)!,
           off: tick,
           pitch,
           ch: (status & 15) + 1,
-          vel: vel.get(pitch)!,
+          vel: vel.get(key)!,
         });
     }
   }
@@ -241,5 +242,84 @@ describe('MusicXML export', () => {
       ),
       { numRuns: 60 },
     );
+  });
+
+  describe('the melody', () => {
+    // 4 beats × 2 bars at 2:1: C5 a beat, then E5+G5 over the bar line (tied), F#5, a rest, Bb4
+    const tune = () => {
+      let d = docFrom(makeMeter(4, 2, 2), [3, 3, 2, '|']);
+      d = E.writeMelody(d, 0, 2, ['C5']).doc;
+      d = E.writeMelody(d, 6, 10, ['E5', 'G5']).doc;
+      d = E.writeMelody(d, 10, 11, ['F#5']).doc;
+      d = E.writeMelody(d, 11, 12, ['F#5']).doc;
+      d = E.writeMelody(d, 14, 16, ['Bb4']).doc;
+      return d;
+    };
+
+    it('MusicXML: a Melody part above the rhythm, with pitches, chords, ties and accidentals', () => {
+      const d = parse(musicXml(tune(), 'T', 72));
+      const parts = [...d.querySelectorAll('score-part part-name')].map((x) => x.textContent);
+      expect(parts).toEqual(['Melody', 'Rhythm']);
+      const mel = d.querySelector('part#P2')!;
+      expect(mel.querySelector('clef sign')?.textContent).toBe('G');
+      expect(mel.querySelector('key fifths')?.textContent).toBe('0');
+      // tempo once, in the top part
+      expect(mel.querySelectorAll('metronome')).toHaveLength(1);
+      expect(d.querySelector('part#P1 metronome')).toBeNull();
+      const said = [...mel.querySelectorAll('note')].map((n) => {
+        const p = n.querySelector('pitch');
+        const name = p
+          ? `${p.querySelector('step')!.textContent}${p.querySelector('alter') ? (num(p, 'alter') > 0 ? '#' : 'b') : ''}${num(p, 'octave')}`
+          : 'r';
+        return `${n.querySelector('chord') ? '+' : ''}${name}${n.querySelector('tie[type="start"]') ? '~' : ''}${n.querySelector('accidental') ? `!` : ''}`;
+      });
+      // the sharp is shown once in its bar; the flat in the second bar
+      expect(said.join(' ')).toBe('C5 r r E5~ +G5~ E5 +G5 F#5! F#5 r Bb4!');
+      // each bar adds up to four quarters
+      for (const part of ['P1', 'P2'])
+        for (const m of d.querySelectorAll(`part#${part} measure`)) {
+          const sum = [...m.querySelectorAll('note')]
+            .filter((n) => !n.querySelector('chord'))
+            .reduce((a, n) => a + num(n, 'duration'), 0);
+          expect(sum).toBe(4 * 840);
+        }
+    });
+
+    it('MusicXML: key and clef changes, also inside a bar', () => {
+      let d = tune();
+      d = E.setKey(d, 0, { fifths: -2 }).doc;
+      d = E.setClef(d, 9, 'bass').doc;
+      d = E.setKey(d, 8, { fifths: 1, mode: 'minor' }).doc;
+      const x = parse(musicXml(d, 'T', 72)).querySelector('part#P2')!;
+      expect([...x.querySelectorAll('key fifths')].map((k) => k.textContent)).toEqual(['-2', '1']);
+      expect(x.querySelectorAll('key mode')[1]?.textContent).toBe('minor');
+      expect([...x.querySelectorAll('clef sign')].map((k) => k.textContent)).toEqual(['G', 'F']);
+      // in B♭ major the B♭ needs no sign
+      const bb = [...x.querySelectorAll('note')].filter((n) => n.querySelector('alter'));
+      expect(bb.length).toBeGreaterThan(0);
+    });
+
+    it('no melody, no melody part', () => {
+      const d = parse(musicXml(docFrom(makeMeter(4, 1, 1), [4, '|']), 'T', 72));
+      expect(d.querySelectorAll('score-part')).toHaveLength(1);
+    });
+
+    it('MIDI: the melody on channel 2 with its real pitches, chords as several notes', () => {
+      const m = readMidi(midiFile(tune(), 'x', 60));
+      const q = MIDI_PPQ / 2;
+      const mel = m.notes
+        .filter((n) => n.ch === 2)
+        .sort((a, b) => a.on - b.on || a.pitch - b.pitch);
+      expect(mel.map((n) => [n.on / q, n.pitch])).toEqual([
+        [0, 72],
+        [6, 76],
+        [6, 79],
+        [10, 78],
+        [11, 78],
+        [14, 70],
+      ]);
+      expect(mel[1]!.off).toBeLessThanOrEqual(10 * q);
+      expect(mel[1]!.off).toBeGreaterThan(9 * q);
+    });
   });
 });

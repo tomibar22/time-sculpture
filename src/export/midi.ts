@@ -3,6 +3,8 @@ import {
   buildGrid,
   EPS,
   isSpace,
+  midiOf,
+  parsePitch,
   mutedAt,
   pitchForSize,
   playOrder,
@@ -22,7 +24,13 @@ import type { Doc } from '../engine';
  * A piece with tiles played inside (the notation layer's strokes) is a drum track instead: every
  * stroke a note on channel 10, the high drum a dry high conga, the low drum an open low conga
  * (General MIDI), so it opens as a drum part with the two drums on their own lines.
+ *
+ * The melody (the pitched layer) is on channel 2, its real pitches (a chord is several notes),
+ * played out with the repeats like the rest.
  */
+
+/** The melody's channel (0-based: channel 2). */
+export const MELODY_CHANNEL = 1;
 
 /** Ticks per beat: divisible by every subdivision 1–8. */
 export const MIDI_PPQ = 840;
@@ -106,6 +114,13 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
     k += x.n;
   }
   const [on_, off_] = drums ? [0x99, 0x89] : [0x90, 0x80];
+  // the melody: every pitch of every note
+  const tunes: { t0: number; t1: number; note: number }[] = [];
+  for (const v of doc.meter.melody ?? [])
+    for (const name of v.pitches) {
+      const p = parsePitch(name);
+      if (p) tunes.push({ t0: v.a, t1: v.b, note: Math.max(0, Math.min(127, midiOf(p))) });
+    }
 
   let out = 0; // beats written so far
   let section = -1;
@@ -127,6 +142,14 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
       const off = Math.max(on + 1, tick(out + Math.min(s.t1, span.b) - span.a) - 8);
       evs.push({ tick: on, rank: 2, bytes: [on_, s.note, s.boom ? 124 : 96] });
       evs.push({ tick: off, rank: 1, bytes: [off_, s.note, 0] });
+    }
+    for (const s of tunes) {
+      if (s.t0 < span.a - EPS || s.t0 >= span.b - EPS) continue;
+      if (mutedAt(doc.meter, s.t0)) continue;
+      const on = tick(out + s.t0 - span.a);
+      const off = Math.max(on + 1, tick(out + Math.min(s.t1, span.b) - span.a) - 8);
+      evs.push({ tick: on, rank: 2, bytes: [0x90 | MELODY_CHANNEL, s.note, 90] });
+      evs.push({ tick: off, rank: 1, bytes: [0x80 | MELODY_CHANNEL, s.note, 0] });
     }
     out += span.b - span.a;
   }

@@ -238,7 +238,7 @@ describe('chords', () => {
     expect(fromSaved(bad).doc.strokes).toBeUndefined();
   });
 
-  it('keeps the melody, its staff, keys and clefs; drops names it cannot read', () => {
+  it('keeps the melody, its staff, keys and clefs; drops names it cannot read', async () => {
     let d = writeMelody(doc, 0, 4, ['Eb4', 'G4']).doc;
     d = writeMelody(d, 15, 17, ['C#5']).doc;
     d = toggleSpan(d, 'melodyStaves', 0, 29).doc;
@@ -257,6 +257,8 @@ describe('chords', () => {
     expect(back.meter.melodyStaves).toEqual(d.meter.melodyStaves);
     expect(back.meter.keys).toEqual(d.meter.keys);
     expect(back.meter.clefs).toEqual(d.meter.clefs);
+    // a share link carries it too
+    expect(fromSaved(await decodeShare(await encodeShare(f))).doc.meter).toEqual(back.meter);
     // nothing sung, nothing written
     const plain = toSaved(doc, 'x', settings);
     expect(plain.keys).toBeUndefined();

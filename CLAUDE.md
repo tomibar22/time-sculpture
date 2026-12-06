@@ -1413,5 +1413,11 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   in the range bar's More.
 - **Sound**: the player plays `playPitch` (a soft sine) for every melody note that begins at a
   pulse where its staff is shown, with the drums. Not on the stage.
-- File: `melody` `{fromBeat, toBeat, pitches}`, `melodyStaff`, `keys`, `clefs`. Not yet in
-  MusicXML / MIDI. e2e `melody.spec.ts`.
+- File: `melody` `{fromBeat, toBeat, pitches}`, `melodyStaff`, `keys`, `clefs` (also in share
+  links and backups). e2e `melody.spec.ts`.
+- **Exports**: MusicXML adds a part "Melody" (P2, listed above "Rhythm" P1) only when there is a
+  melody: real pitches, `<chord/>`, keys / clefs at the start and wherever they change (inside a
+  bar too, `changesIn`), ties, the rhythm's tuplets, `<accidental>` as shown; tempo / rehearsal
+  only in the top part. Both parts share `beatPieces(voice, first, d)` (a `Voice` = owner per
+  pulse). MIDI: the melody on channel 2 (`MELODY_CHANNEL`), every pitch of a chord, through
+  `playOrder`, mutes left out; always written, whatever the view.
