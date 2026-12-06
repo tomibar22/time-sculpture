@@ -1280,6 +1280,10 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   strokes with one gap stroke (their own share of the list); Land's `yatiWays` also says the
   cell four times, kind `yati4` (its own group "Yati ×4" after Yati; no Even: that is
   `gapped`), ranked exact / begun as written / widening or narrowing / smallest step / short gap.
+- **Seven strokes, held longer** (study 9, Mani, `docs/studies/seven-strokes-mani.md`, with
+  his notation): 1×7 · 6 · (1 2)×3 1 · 6 · (1 3)×3 1. Land's `yatiWays` tries every size in the
+  pattern as the one that changes (`Xs`; the most frequent first), so `1 2 1 2 1 2 1` gives the
+  held 2s 1 → 2 → 3; `outlineOf` reads no inner tihai in a run of one size.
 - **Vary → Keep the ending** (`vary-rhyme`): locks the last ⌈n/3⌉ tiles (a kaida's rhyme).
 
 

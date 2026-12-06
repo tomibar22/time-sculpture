@@ -12,9 +12,7 @@ import {
   YATI_SHAPES,
   acrossPaths,
   meanText,
-  realize,
   templateOf,
-  templateText,
 } from './yati';
 
 /** `even` and `free` are long–short ways (engine/longshort.ts); `yati` see engine/yati.ts. */
@@ -295,10 +293,9 @@ interface YatiWay {
  * cell as written (its size is the mean or one of the three) come first; then means near it.
  */
 function yatiWays(R: number, cell: readonly number[], opts: LandOptions): YatiWay[] {
-  const t = templateOf(cell);
-  if (!t) return [];
+  const t0 = templateOf(cell);
+  if (!t0) return [];
   const beat = opts.beat && opts.beat > 0 ? opts.beat : 0;
-  const words = templateText(cell);
   const ways: (YatiWay & { score: number; order: number[] })[] = [];
   const gapOf = (G: number) =>
     G <= 0 ? [] : beat && G % beat === 0 ? Array<number>(G / beat).fill(beat) : [G];
@@ -308,79 +305,87 @@ function yatiWays(R: number, cell: readonly number[], opts: LandOptions): YatiWa
     // four said evenly is a plain repeat with a gap (kind 'gapped'): only the shapes
     { k: 4, list: BALANCES[4]! },
   ];
-  for (const { k, list } of SHAPES)
-    for (let m2 = 2; m2 <= 32; m2++)
-      for (const [si, shape] of list.entries())
-        for (let d2 = shape.id === 'even' ? 0 : 1; d2 <= (shape.id === 'even' ? 0 : 6); d2++) {
-          const xs = shape.steps.map((st) => (m2 + st * d2) / 2);
-          if (xs.some((x) => !Number.isInteger(x) || x < 1 || x > 16)) continue;
-          const m = m2 / 2;
-          const d = d2 / 2;
-          const said = xs.map((x) => realize(cell, x));
-          const last = opts.on1 ? said[k - 1]![said[k - 1]!.length - 1]! : 0;
-          const left = R + last - said.reduce((a, s) => a + s.reduce((b, n) => b + n, 0), 0);
-          if (left < 0) continue;
-          /** [gap, before each] pairs to try. */
-          const tries: [number, boolean][] = [];
-          if (left % (k - 1) === 0) tries.push([left / (k - 1), false]);
-          if (left % k === 0 && left > 0) tries.push([left / k, true]);
-          if (beat)
-            for (let g = 1; g <= 4; g++)
-              for (const each of [false, true]) {
-                const lead = left - (each ? k : k - 1) * g * beat;
-                if (lead > 0 && lead % beat === 0) tries.push([g * beat, each]);
-              }
-          for (const [G, each] of tries) {
-            const gap = gapOf(G);
-            const full: number[] = [];
-            const gaps: number[] = [];
-            said.forEach((s, i) => {
-              if (G && (each || i > 0))
-                for (const n of gap) {
-                  gaps.push(full.length);
-                  full.push(n);
+  // the size that changes: the cell's most frequent one, or any other size in it (study 9,
+  // Mani: in 1 2 1 2 1 2 1 the held 2s change, 1 → 2 → 3, and the seven strokes stay)
+  const Xs = [t0.x, ...[...new Set(cell)].filter((n) => n !== t0.x)];
+  for (const [xi, X] of Xs.entries()) {
+    const t = { x: X };
+    const words = cell.map((n) => (n === X ? 'X' : String(n))).join(' ');
+    const realizeX = (x: number) => cell.map((n) => (n === X ? x : n));
+    for (const { k, list } of SHAPES)
+      for (let m2 = 2; m2 <= 32; m2++)
+        for (const [si, shape] of list.entries())
+          for (let d2 = shape.id === 'even' ? 0 : 1; d2 <= (shape.id === 'even' ? 0 : 6); d2++) {
+            const xs = shape.steps.map((st) => (m2 + st * d2) / 2);
+            if (xs.some((x) => !Number.isInteger(x) || x < 1 || x > 16)) continue;
+            const m = m2 / 2;
+            const d = d2 / 2;
+            const said = xs.map((x) => realizeX(x));
+            const last = opts.on1 ? said[k - 1]![said[k - 1]!.length - 1]! : 0;
+            const left = R + last - said.reduce((a, s) => a + s.reduce((b, n) => b + n, 0), 0);
+            if (left < 0) continue;
+            /** [gap, before each] pairs to try. */
+            const tries: [number, boolean][] = [];
+            if (left % (k - 1) === 0) tries.push([left / (k - 1), false]);
+            if (left % k === 0 && left > 0) tries.push([left / k, true]);
+            if (beat)
+              for (let g = 1; g <= 4; g++)
+                for (const each of [false, true]) {
+                  const lead = left - (each ? k : k - 1) * g * beat;
+                  if (lead > 0 && lead % beat === 0) tries.push([g * beat, each]);
                 }
-              full.push(...s);
-            });
-            const lead = left - (each ? k : k - 1) * G;
-            const stmt = said[0]!.reduce((a, n) => a + n, 0);
-            const score =
-              k === 3
-                ? (lead === 0 ? 8 : 0) +
-                  (beat && G % beat === 0 ? (G ? 4 : 2) : 0) +
-                  (beat && lead % beat === 0 ? 1 : 0) -
-                  Math.min(Math.abs(m - t.x), ...xs.map((x) => Math.abs(x - t.x))) +
-                  // a gap no longer than a statement (a breath, not a hole)
-                  (G > stmt ? -3 : 0)
-                : // four (study 8, 5 5 5 → 5 6 7 8): exact, begun as written, widening or
-                  // narrowing by the smallest step, with a short gap
-                  (lead === 0 ? 8 : 0) +
-                  (xs[0] === t.x ? 4 : 0) +
-                  (shape.id === 'widening' || shape.id === 'narrowing' ? 2 : 0) -
-                  d2 -
-                  (G > stmt ? 3 : 0) -
-                  G / 10 +
-                  (beat && G && G % beat === 0 ? 1 : 0);
-            const gapWords = !G
-              ? 'back to back'
-              : `${gap.join(' ')} ${each ? 'before each' : 'between'}`;
-            const S = xs.reduce((a, x) => a + x, 0);
-            ways.push({
-              full,
-              score,
-              order: [Math.abs(m - t.x), m, G, each ? 1 : 0, si + 10 * (k - 3), d],
-              more: {
-                kind: k === 4 ? 'yati4' : 'yati',
-                times: k,
-                gap: G || undefined,
-                gaps: gaps.length ? gaps : undefined,
-                name: `${shape.name} ${xs.join(' → ')}`,
-                note: `${words} · ${gapWords}${d ? ` · ${xs.join('+')} = ${meanText(S, k)}` : ''}`,
-                key: `y${k}${shape.id}${m}.${d}.${G}${each ? 'e' : 'p'}`,
-              },
-            });
+            for (const [G, each] of tries) {
+              const gap = gapOf(G);
+              const full: number[] = [];
+              const gaps: number[] = [];
+              said.forEach((s, i) => {
+                if (G && (each || i > 0))
+                  for (const n of gap) {
+                    gaps.push(full.length);
+                    full.push(n);
+                  }
+                full.push(...s);
+              });
+              const lead = left - (each ? k : k - 1) * G;
+              const stmt = said[0]!.reduce((a, n) => a + n, 0);
+              const score =
+                k === 3
+                  ? (lead === 0 ? 8 : 0) +
+                    (beat && G % beat === 0 ? (G ? 4 : 2) : 0) +
+                    (beat && lead % beat === 0 ? 1 : 0) -
+                    Math.min(Math.abs(m - t.x), ...xs.map((x) => Math.abs(x - t.x))) +
+                    // a gap no longer than a statement (a breath, not a hole)
+                    (G > stmt ? -3 : 0)
+                  : // four (study 8, 5 5 5 → 5 6 7 8): exact, begun as written, widening or
+                    // narrowing by the smallest step, with a short gap
+                    (lead === 0 ? 8 : 0) +
+                    (xs[0] === t.x ? 4 : 0) +
+                    (shape.id === 'widening' || shape.id === 'narrowing' ? 2 : 0) -
+                    d2 -
+                    (G > stmt ? 3 : 0) -
+                    G / 10 +
+                    (beat && G && G % beat === 0 ? 1 : 0);
+              const gapWords = !G
+                ? 'back to back'
+                : `${gap.join(' ')} ${each ? 'before each' : 'between'}`;
+              const S = xs.reduce((a, x) => a + x, 0);
+              ways.push({
+                full,
+                score,
+                order: [xi, Math.abs(m - t.x), m, G, each ? 1 : 0, si + 10 * (k - 3), d],
+                more: {
+                  kind: k === 4 ? 'yati4' : 'yati',
+                  times: k,
+                  gap: G || undefined,
+                  gaps: gaps.length ? gaps : undefined,
+                  name: `${shape.name} ${xs.join(' → ')}`,
+                  note: `${words} · ${gapWords}${d ? ` · ${xs.join('+')} = ${meanText(S, k)}` : ''}`,
+                  key: `y${k}${xi ? `X${X}` : ''}${shape.id}${m}.${d}.${G}${each ? 'e' : 'p'}`,
+                },
+              });
+            }
           }
-        }
+  }
   ways.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     for (let i = 0; i < a.order.length; i++)
@@ -390,7 +395,7 @@ function yatiWays(R: number, cell: readonly number[], opts: LandOptions): YatiWa
   // each shape once, with its best gap
   const once = new Set<string>();
   return ways.filter((w) => {
-    const id = `${w.order[1]}.${w.order[4]}.${w.order[5]}`;
+    const id = `${w.order[0]}.${w.order[2]}.${w.order[5]}.${w.order[6]}`;
     if (once.has(id)) return false;
     once.add(id);
     return true;

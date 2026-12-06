@@ -1,0 +1,210 @@
+{
+  "format": "time-sculpture",
+  "version": 2,
+  "title": "Seven strokes, held longer (Karaikudi R. Mani)",
+  "tempo": 65,
+  "beatsPerCycle": 7,
+  "cycles": 1,
+  "subdivision": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6
+  ],
+  "start": [
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 6
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 6
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 3
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 3
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 3
+    },
+    {
+      "pulses": 1
+    }
+  ],
+  "ending": [],
+  "layout": {
+    "cyclesPerRow": 1,
+    "breaks": []
+  },
+  "sounds": [
+    {
+      "at": 0,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 0.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 0.333333,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 0.5,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 0.666667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 0.833333,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 1,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 1.166667,
+      "length": 1,
+      "pulses": 6
+    },
+    {
+      "at": 2.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 2.333333,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 2.666667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 2.833333,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 3.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 3.333333,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 3.666667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 3.833333,
+      "length": 1,
+      "pulses": 6
+    },
+    {
+      "at": 4.833333,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 5,
+      "length": 0.5,
+      "pulses": 3
+    },
+    {
+      "at": 5.5,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 5.666667,
+      "length": 0.5,
+      "pulses": 3
+    },
+    {
+      "at": 6.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 6.333333,
+      "length": 0.5,
+      "pulses": 3
+    },
+    {
+      "at": 6.833333,
+      "length": 0.166667,
+      "pulses": 1
+    }
+  ]
+}

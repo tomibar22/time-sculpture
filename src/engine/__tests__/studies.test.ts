@@ -5,6 +5,7 @@ import viswanathan from '../../../docs/studies/kuraippu-viswanathan.timesculptur
 import compound from '../../../docs/studies/compound-mora.timesculpture.json';
 import mani from '../../../docs/studies/expanding-mani.timesculpture.json';
 import mani2 from '../../../docs/studies/yati-four-mani.timesculpture.json';
+import mani3 from '../../../docs/studies/seven-strokes-mani.timesculpture.json';
 import { patternLandings } from '../land';
 import { expandingOf, expandingTrades, phrasesOf } from '../expanding';
 import { shapeFills, shapeOf } from '../shapes';
@@ -139,5 +140,31 @@ describe('study 8: four statements, 5 6 7 8 around 6½ (Karaikudi R. Mani)', () 
     ).toEqual(t);
     expect(l).toMatchObject({ lead: 0, times: 4, gap: 2 });
     expect(l.note).toContain('5+6+7+8 = 4×6½');
+  });
+});
+
+describe('study 9: seven strokes, held longer (Karaikudi R. Mani)', () => {
+  const t = sizes(mani3);
+  it('1×7 · 6 · 1 2 1 2 1 2 1 · 6 · 1 3 1 3 1 3 1: the held stroke widens 1 → 2 → 3', () => {
+    expect(sum(t)).toBe(42);
+    expect(statementsOf(t)).toMatchObject({ k: 3, xs: [1, 2, 3], gap: [6] });
+    expect(shapeOf(t)).toEqual({
+      family: 'yati',
+      label: 'Widening 1 → 2 → 3 · 1 X 1 X 1 X 1, 6 between',
+    });
+  });
+  it('the outline reads three statements (no tihai inside the seven 1s)', () => {
+    expect(outlineOf(t).map((s) => [s.a, s.b, s.depth])).toEqual([
+      [0, 7, 0],
+      [13, 23, 0],
+      [29, 42, 0],
+    ]);
+  });
+  it('Land gives it back from the middle statement, the held 2s changing', () => {
+    const ys = patternLandings(42, [1, 2, 1, 2, 1, 2, 1], { beat: 6 }).filter(
+      (l) => l.kind === 'yati',
+    );
+    expect(ys[0]).toMatchObject({ sizes: t, lead: 0, gap: 6 });
+    expect(ys[0]!.note).toContain('1 X 1 X 1 X 1');
   });
 });

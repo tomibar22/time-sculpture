@@ -99,7 +99,9 @@ export function outlineOf(sizes: readonly number[]): OutlineSpan[] {
       // a cut statement lands where its missing last tile would begin: the passage's end
       const b = last && cut ? pos[N]! : pos[from + j]!;
       out.push({ a: pos[from + i]!, b, depth: 0, kind: 'statement' });
-      const inner = tihaiRead(sizes.slice(from + i, from + j));
+      const own = sizes.slice(from + i, from + j);
+      // a run of one size (1 1 1 1 1 1 1) is no tihai inside: it is just strokes
+      const inner = new Set(own).size > 1 ? tihaiRead(own) : null;
       if (inner)
         for (const [p, q] of inner)
           out.push({ a: pos[from + i + p]!, b: pos[from + i + q]!, depth: 1, kind: 'statement' });
