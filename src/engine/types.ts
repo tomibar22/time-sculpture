@@ -23,6 +23,19 @@ export type Item = Group | Space;
 
 export const SPACE_ID = 'space' as const;
 
+/** A key from a time on (beats): fifths −7 … 7, and the mode (it only changes the key's name). */
+export interface KeyChange {
+  at: number;
+  fifths: number;
+  mode?: 'major' | 'minor';
+}
+
+/** A clef from a time on (beats). */
+export interface ClefChange {
+  at: number;
+  clef: 'treble' | 'bass';
+}
+
 export interface Meter {
   /** 3..13 beats per cycle (no denominator). */
   readonly beatsPerCycle: number;
@@ -91,6 +104,14 @@ export interface Meter {
    * note, like its tile). Stretches like `staves`.
    */
   readonly barTied?: readonly Total[];
+  /**
+   * Key signatures of the pitched notation layer (engine/pitch.ts): from each `at` (beats, on a
+   * pulse, ascending; 0 = the piece's own key) the key is `fifths` (−7 … 7). Absent = C major.
+   * Ride in `Form` like the repeat signs, so every meter op snaps / moves / drops them.
+   */
+  readonly keys?: readonly KeyChange[];
+  /** Clefs of the pitched layer, the same way (absent = treble from the start). */
+  readonly clefs?: readonly ClefChange[];
   /**
    * The main section's bars when they are not all alike: a pattern of bar sizes in beats that
    * goes round ("5 5 4"). Absent = every bar has `beatsPerCycle` beats. With a pattern the piece
@@ -175,6 +196,12 @@ export interface Doc {
    * merge).
    */
   readonly strokes?: Readonly<Record<ItemId, readonly number[]>>;
+  /**
+   * The pitched notation layer (docs/pitch-layer.md): per sounding group, per stroke, the pitches
+   * it sounds (spelled names, "Eb4"; several = a chord; none = unpitched, the drum). Parallel to
+   * `strokesOf`, carried with the strokes by the store's commit (`carryPitches`).
+   */
+  readonly pitches?: Readonly<Record<ItemId, readonly (readonly string[])[]>>;
 }
 
 export type FailReason =

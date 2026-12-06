@@ -134,6 +134,8 @@ const moveForm = (meter: Meter, starts: (t: number) => number, ends: (t: number)
     staves: (f.staves ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
     tied: (f.tied ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
     barTied: (f.barTied ?? []).map((v) => ({ a: starts(v.a), b: ends(v.b) })),
+    keys: (f.keys ?? []).map((v) => ({ ...v, at: starts(v.at) })),
+    clefs: (f.clefs ?? []).map((v) => ({ ...v, at: starts(v.at) })),
   };
   return form;
 };
@@ -186,9 +188,11 @@ export function insertBars(doc: Doc, atBar: number, n: number): OpResult {
     staves: _st,
     tied: _ti,
     barTied: _bt,
+    keys: _ke,
+    clefs: _cl,
     ...core
   } = meter;
-  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti, _bt];
+  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti, _bt, _ke, _cl];
   let nm: Meter = {
     ...core,
     subdivision: [...meter.subdivision.slice(0, at), ...subs, ...meter.subdivision.slice(at)],
@@ -291,9 +295,11 @@ export function removeBars(doc: Doc, fromBar: number, count: number): OpResult {
     staves: _st,
     tied: _ti,
     barTied: _bt,
+    keys: _ke,
+    clefs: _cl,
     ...core
   } = meter;
-  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti, _bt];
+  void [_b, _m, _n, _s, _r, _rs, _re, _v, _t, _mu, _st, _ti, _bt, _ke, _cl];
   let base: Meter = {
     ...core,
     subdivision: [...meter.subdivision.slice(0, a), ...meter.subdivision.slice(b)],
@@ -333,6 +339,9 @@ export function removeBars(doc: Doc, fromBar: number, count: number): OpResult {
     staves: (f.staves ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
     tied: (f.tied ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
     barTied: (f.barTied ?? []).map((v) => ({ a: span(v.a), b: span(v.b) })),
+    // a key or clef inside the cut still holds for what follows: it moves to the cut
+    keys: (f.keys ?? []).map((v) => ({ ...v, at: span(v.at) })),
+    clefs: (f.clefs ?? []).map((v) => ({ ...v, at: span(v.at) })),
   });
 
   const grid = buildGrid(meter);

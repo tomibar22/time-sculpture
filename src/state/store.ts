@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   CLICK_PATTERN,
   carryAccents,
+  carryPitches,
   carryStrokes,
   carryChords,
   carryColors,
@@ -273,9 +274,10 @@ export const useDocStore = create<DocState>((set, get) => ({
   commit: (doc0, label) => {
     const s = get();
     if (doc0 === s.doc) return;
-    const doc = carryStrokes(
+    // pitches follow the strokes, so they are carried after them
+    const doc = carryPitches(
       s.doc,
-      carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0))),
+      carryStrokes(s.doc, carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0)))),
     );
     set({
       doc,

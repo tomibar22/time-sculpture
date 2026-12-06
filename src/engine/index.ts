@@ -27,3 +27,5 @@ export * from './speeds';
 export * from './click';
 export * from './longshort';
 export * from './notation';
+export * from './pitch';
+export * from './pitched';

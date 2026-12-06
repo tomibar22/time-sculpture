@@ -14,7 +14,7 @@
  */
 import { buildGrid, EPS, nearestPulse } from './grid';
 import { fail, report } from './report';
-import type { Doc, Meter, OpResult, RepeatEnd, Total, Volta } from './types';
+import type { ClefChange, Doc, KeyChange, Meter, OpResult, RepeatEnd, Total, Volta } from './types';
 
 export const MIN_REPEAT = 2;
 export const MAX_REPEAT = 12;
@@ -35,6 +35,9 @@ export interface Form {
   staves?: readonly Total[];
   tied?: readonly Total[];
   barTied?: readonly Total[];
+  /** Key signatures and clefs of the pitched layer: points in time, like start-repeat signs. */
+  keys?: readonly KeyChange[];
+  clefs?: readonly ClefChange[];
 }
 
 export const formOf = (m: Meter): Form => ({
@@ -47,6 +50,8 @@ export const formOf = (m: Meter): Form => ({
   staves: m.staves ?? [],
   tied: m.tied ?? [],
   barTied: m.barTied ?? [],
+  keys: m.keys ?? [],
+  clefs: m.clefs ?? [],
 });
 
 export const hasForm = (m: Meter) =>
@@ -87,13 +92,7 @@ export const spanAt = (meter: Meter, key: SpanKey, t: number) =>
  * Turn the stretch pulses [ka, kb) on (added and merged), or, when all of it is on already, off
  * (only that stretch: a longer one keeps the rest). `on` forces one way.
  */
-export function toggleSpan(
-  doc: Doc,
-  key: SpanKey,
-  ka: number,
-  kb: number,
-  on?: boolean,
-): OpResult {
+export function toggleSpan(doc: Doc, key: SpanKey, ka: number, kb: number, on?: boolean): OpResult {
   const g = buildGrid(doc.meter);
   if (!Number.isInteger(ka) || !Number.isInteger(kb) || ka < 0 || kb > g.TS || kb <= ka)
     return { doc, report: fail('out-of-range') };
@@ -209,12 +208,16 @@ export function withForm(
     staves: _st,
     tied: _ti,
     barTied: _bt,
+    keys: _k,
+    clefs: _c,
     ...rest
   } = meter;
   void _m;
   void _st;
   void _ti;
   void _bt;
+  void _k;
+  void _c;
   void _d;
   void _s;
   void _e;
@@ -297,12 +300,41 @@ export function withForm(
   const tied = merged(form.tied);
   const barTied = merged(form.barTied);
 
+  // keys and clefs: points from 0 to before the end; at one time the later one wins; one that
+  // changes nothing (the same as what holds there) is dropped
+  const points = <T extends { at: number }>(
+    list: readonly T[] | undefined,
+    same: (a: T | undefined, b: T) => boolean,
+  ): T[] => {
+    const byK = new Map<number, T>();
+    for (const v of list ?? []) {
+      // mapped like a span's start: inside a cut it moves to the cut (it holds for what follows)
+      const k = snap(mapSpan(v.at));
+      if (k < 0 || k >= grid.TS) continue;
+      byK.set(k, { ...v, at: grid.times[k]! });
+    }
+    const out: T[] = [];
+    for (const k of [...byK.keys()].sort((x, y) => x - y)) {
+      const v = byK.get(k)!;
+      if (!same(out[out.length - 1], v)) out.push(v);
+    }
+    return out;
+  };
+  const keys = points<KeyChange>(form.keys, (a, b) =>
+    a
+      ? a.fifths === b.fifths && (a.mode ?? 'major') === (b.mode ?? 'major')
+      : b.fifths === 0 && (b.mode ?? 'major') === 'major',
+  );
+  const clefs = points<ClefChange>(form.clefs, (a, b) => (a ? a.clef : 'treble') === b.clef);
+
   return {
     ...base,
     ...(mutes.length ? { mutes } : {}),
     ...(staves.length ? { staves } : {}),
     ...(tied.length ? { tied } : {}),
     ...(barTied.length ? { barTied } : {}),
+    ...(keys.length ? { keys } : {}),
+    ...(clefs.length ? { clefs } : {}),
     ...(starts.length ? { repeatStarts: starts } : {}),
     ...(ends.length ? { repeatEnds: ends } : {}),
     ...(voltas.length ? { voltas } : {}),
@@ -558,6 +590,22 @@ export function formErrors(meter: Meter): string[] {
     if (!(v.b > v.a + EPS) || v.a < -EPS || v.b > g.NB + EPS || !onPulse(v.a) || !onPulse(v.b))
       errs.push(`bad total ${v.a}–${v.b}`);
   }
+  for (const [name, list] of [
+    ['key', meter.keys ?? []],
+    ['clef', meter.clefs ?? []],
+  ] as const) {
+    prev = -1;
+    for (const v of list) {
+      if (!(v.at > prev + EPS) || v.at < -EPS || v.at >= g.NB - EPS || !onPulse(v.at))
+        errs.push(`bad ${name} at ${v.at}`);
+      prev = v.at;
+    }
+  }
+  for (const v of meter.keys ?? [])
+    if (!Number.isInteger(v.fifths) || v.fifths < -7 || v.fifths > 7)
+      errs.push(`bad key ${v.fifths}`);
+  for (const v of meter.clefs ?? [])
+    if (v.clef !== 'treble' && v.clef !== 'bass') errs.push(`bad clef ${String(v.clef)}`);
   for (const key of ['mutes', 'staves', 'tied', 'barTied'] as const) {
     prev = -1;
     for (const v of meter[key] ?? []) {
