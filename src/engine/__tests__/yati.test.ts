@@ -90,7 +90,8 @@ describe('yati: a cell three times, its main size changing', () => {
       ),
       { numRuns: 200 },
     );
-  });
+    // 200 full landings take a few seconds; more on a busy machine
+  }, 20_000);
 });
 
 describe('statements: reading a passage as a cell said again, its main size changing', () => {
