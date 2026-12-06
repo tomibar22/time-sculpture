@@ -1,4 +1,5 @@
 import type { GroupSpec } from './ops/edit';
+import { expandingTrades } from './expanding';
 import { formatGroups } from './ops/edit';
 import { longShortOf, realizeLS } from './longshort';
 import { otherWaysAcross, speedBalances, speedsAcross } from './speeds';
@@ -276,6 +277,8 @@ export function variations(
         for (const r of gapTrades(st)) put(r.sizes.map(sound), r.label, 'balance');
       }
     }
+    // expanding phrases: turned round, or the head trading pulses with the cells (expanding.ts)
+    for (const r of expandingTrades(sizes)) put(r.sizes.map(sound), r.label, 'balance');
     for (const r of ramps(sizes)) put(r.sizes.map(sound), r.label, 'balance');
   }
   for (const v of nudges(base, lock)) put(v.groups, v.label, 'nudge');

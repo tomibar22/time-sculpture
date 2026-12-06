@@ -57,6 +57,7 @@ src/engine/        pure TS, no React/DOM. Fully unit + property tested.
   yati.ts          yati: a cell said 3 times, its main size changing around a mean (templateOf)
   speeds.ts        speeds (laykari): one phrase at several speeds, 3 3 3 · 2 2 2 · 1 1 1
   longshort.ts     long–short shapes ("L S S"): parseLS, longShortOf, realizeLS, lsLandings
+  expanding.ts     expanding phrases: each the one before + a cell a step longer (study 7, Mani)
   longforms.ts     Land's long forms: korvai, tail, halving (kuraippu), chain, nested, gati
   outline.ts       outlineOf (statements of a passage), whereWords / isOnOne (where a pulse is)
   ops/edit.ts      text-editor ops: insertGroups, replaceGroups, resizeGroup(s), reverseGroups,
@@ -1264,6 +1265,14 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   a loop, not on the stage) on the Practice page; `ui.hiddenBeat {on, every 2–16}` on the Click
   page: `playHidden` (a rounder triangle, Beats fader) every `every` pulses since Play
   (`pulsesHeard` in player.ts). Both device prefs.
+- **Expanding phrases** (study 7, Karaikudi R. Mani, `docs/studies/expanding-mani.md`,
+  engine/expanding.ts): every phrase = a head + the cells so far, each new cell of one template
+  ("X 4") with X a step longer (7 | 1 4 · 7 | 1 4 | 2 4 · … | 4 [4 on the 1]). `expandingOf`
+  (3–8 phrases, cells of 1–3 tiles, a cell of one never cut, contracting = longest first);
+  Fill family `expanding` (after Speeds; `expandingFills`, label "Expanding 12 → 18 → 25 → 33 ·
+  …", checked before `additive`); Land kind `expanding` (the pattern = the first phrase, its last
+  1–2 tiles the cell); `outlineOf` reads the phrases before trying a korvai; Vary → Balanced
+  `expandingTrades` (turned round, head ↔ cells).
 - **Vary → Keep the ending** (`vary-rhyme`): locks the last ⌈n/3⌉ tiles (a kaida's rhyme).
 
 

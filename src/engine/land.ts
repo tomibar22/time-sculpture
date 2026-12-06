@@ -6,6 +6,7 @@
 import { chainWays, halvingWays, korvaiWays, nestedWays, tailWays } from './longforms';
 import type { GatiWay, LongWay } from './longforms';
 import { speedsName } from './speeds';
+import { expandingName, expandingNote, expandingWays, sayExpanding } from './expanding';
 import { YATI_SHAPES, acrossPaths, realize, templateOf, templateText } from './yati';
 
 /** `even` and `free` are long–short ways (engine/longshort.ts); `yati` see engine/yati.ts. */
@@ -14,6 +15,7 @@ export type LandingKind =
   | 'tihai'
   | 'yati'
   | 'speeds'
+  | 'expanding'
   | 'korvai'
   | 'nested'
   | 'chain'
@@ -160,6 +162,24 @@ export function patternLandings(
   const across = (l: PatternLanding) => (l.name?.includes('|') ? 1 : 0);
   speeds.sort((x, y) => x.lead - y.lead || across(x) - across(y) || y.times - x.times);
   out.push(...speeds.slice(0, limit));
+
+  // expanding: the pattern is the first phrase, each phrase after it adds a cell a step longer
+  // (or the other way round); exact fits first, then those that begin soonest
+  const grown: PatternLanding[] = [];
+  for (const e of expandingWays(pattern)) {
+    const full = sayExpanding(e);
+    const before = out.length;
+    take(full, {
+      kind: 'expanding',
+      times: e.xs.length,
+      name: expandingName(e),
+      note: expandingNote(e),
+      key: `e${e.template.map((v) => v ?? 'x').join('.')}${e.xs.join('.')}${e.down ? 'd' : 'u'}`,
+    });
+    if (out.length > before) grown.push(out.pop()!);
+  }
+  grown.sort((x, y) => x.lead - y.lead || x.times - y.times);
+  out.push(...grown.slice(0, limit));
 
   // the long forms (engine/longforms.ts): korvai, tihai of tihais, chain, tail, halving
   const on1 = !!opts.on1;

@@ -1,6 +1,7 @@
 import { countWays, fixedRng, sampleTiling, seedOf } from './count';
 import { speedFills, speedsAcrossLabel, speedsLabel } from './speeds';
 import { innerAcrossLabel, yatiFills, yatiLabel } from './yati';
+import { expandingFills, expandingLabel } from './expanding';
 
 /**
  * Shapes: fills with an aesthetic logic (repeats, growing patterns, pyramids, refrains, even
@@ -12,6 +13,7 @@ export type ShapeFamily =
   | 'chakradhar'
   | 'yati'
   | 'speeds'
+  | 'expanding'
   | 'woven'
   | 'world'
   | 'repeat'
@@ -51,6 +53,11 @@ export const SHAPE_FAMILIES: { id: ShapeFamily; label: string; hint: string }[] 
     id: 'speeds',
     label: 'Speeds',
     hint: 'One phrase at several speeds, the same strokes shorter each time: 3 3 3 3 3 · 2 2 2 2 2 · 1 1 1 1 1',
+  },
+  {
+    id: 'expanding',
+    label: 'Expanding',
+    hint: 'Each phrase says the one before and adds a cell that is itself a step longer: 7 1 4 · 7 1 4 2 4 · 7 1 4 2 4 3 4 (Karaikudi Mani); or turned round',
   },
   {
     id: 'woven',
@@ -358,6 +365,7 @@ const LABELS: [ShapeFamily, (t: number[]) => string | null][] = [
   ['yati', yatiLabel],
   ['yati', innerAcrossLabel],
   ['turn', turnLabel],
+  ['expanding', expandingLabel],
   ['additive', additiveLabel],
   ['grow', growLabel],
   ['pyramid', pyramidLabel],
@@ -531,6 +539,8 @@ export function shapeFills(
   for (const t of yatiFills(R, S)) put(t);
   // one phrase at several speeds (engine/speeds.ts)
   for (const t of speedFills(R, S)) put(t);
+  // expanding / contracting phrases: a cell added each time, itself a step longer (expanding.ts)
+  for (const t of expandingFills(R, S)) put(t);
   // woven: two yatis in pairs of the same sum, one growing as the other shrinks
   for (let c = 3; c <= 32; c++) {
     if (R % c) continue;

@@ -1,0 +1,217 @@
+{
+  "format": "time-sculpture",
+  "version": 2,
+  "title": "Expanding (Karaikudi R. Mani)",
+  "tempo": 54,
+  "beatsPerCycle": 7,
+  "cycles": 2,
+  "subdivision": [
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6,
+    6
+  ],
+  "start": [
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 3
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 7
+    },
+    {
+      "pulses": 1
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 2
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 3
+    },
+    {
+      "pulses": 4
+    },
+    {
+      "pulses": 4
+    }
+  ],
+  "ending": [],
+  "layout": {
+    "cyclesPerRow": 1,
+    "breaks": []
+  },
+  "sounds": [
+    {
+      "at": 0,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 1.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 1.333333,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 2,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 3.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 3.333333,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 4,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 4.333333,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 5,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 6.166667,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 6.333333,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 7,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 7.333333,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 8,
+      "length": 0.5,
+      "pulses": 3
+    },
+    {
+      "at": 8.5,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 9.166667,
+      "length": 1.166667,
+      "pulses": 7
+    },
+    {
+      "at": 10.333333,
+      "length": 0.166667,
+      "pulses": 1
+    },
+    {
+      "at": 10.5,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 11.166667,
+      "length": 0.333333,
+      "pulses": 2
+    },
+    {
+      "at": 11.5,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 12.166667,
+      "length": 0.5,
+      "pulses": 3
+    },
+    {
+      "at": 12.666667,
+      "length": 0.666667,
+      "pulses": 4
+    },
+    {
+      "at": 13.333333,
+      "length": 0.666667,
+      "pulses": 4
+    }
+  ]
+}

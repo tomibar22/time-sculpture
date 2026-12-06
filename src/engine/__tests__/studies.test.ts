@@ -3,7 +3,10 @@ import shrinivas from '../../../docs/studies/mora-shrinivas.timesculpture.json';
 import pillai from '../../../docs/studies/tail-pillai.timesculpture.json';
 import viswanathan from '../../../docs/studies/kuraippu-viswanathan.timesculpture.json';
 import compound from '../../../docs/studies/compound-mora.timesculpture.json';
+import mani from '../../../docs/studies/expanding-mani.timesculpture.json';
 import { patternLandings } from '../land';
+import { expandingOf, expandingTrades, phrasesOf } from '../expanding';
+import { shapeFills, shapeOf } from '../shapes';
 import { halvings } from '../longforms';
 import { outlineOf } from '../outline';
 
@@ -63,5 +66,40 @@ describe('study 6: a compound mora (after Nelson)', () => {
     const o = outlineOf(mm);
     expect(o.filter((s) => s.depth === 0)).toHaveLength(3);
     expect(o.filter((s) => s.depth === 1)).toHaveLength(9);
+  });
+});
+
+describe('study 7: expanding phrases (Karaikudi R. Mani)', () => {
+  const t = sizes(mani);
+  const e = expandingOf(t)!;
+  it('7 | 1 4 · 7 | 1 4 | 2 4 · … · 7 | 1 4 | 2 4 | 3 4 | 4 [4 on the 1]', () => {
+    expect(sum(t)).toBe(84);
+    expect(e).toMatchObject({ head: [7], template: [null, 4], xs: [1, 2, 3, 4], cut: true });
+    expect(e.down).toBe(false);
+    expect(phrasesOf(e).map(sum)).toEqual([12, 18, 25, 33]);
+    expect(shapeOf(t)).toMatchObject({ family: 'expanding' });
+    expect(shapeOf(t)!.label).toContain('Expanding 12 → 18 → 25 → 33');
+  });
+  it('the outline reads its four phrases, the last landing on the 1', () => {
+    expect(outlineOf(t).map((s) => [s.a, s.b])).toEqual([
+      [0, 12],
+      [12, 30],
+      [30, 55],
+      [55, 84],
+    ]);
+  });
+  it('Land gives it back from its first phrase, 7 1 4, with the last tile on the 1', () => {
+    const l = patternLandings(84, [7, 1, 4], { on1: true }).find(
+      (w) => w.kind === 'expanding' && w.sizes.join(' ') === t.join(' '),
+    );
+    expect(l).toMatchObject({ lead: 0, on1: 4, times: 4 });
+  });
+  it('Fill builds it, and Vary turns it round in the same time', () => {
+    expect(
+      shapeFills(84, [1, 2, 3, 4, 7], 400).some((f) => f.sizes.join(' ') === t.join(' ')),
+    ).toBe(true);
+    const turned = expandingTrades(t).find((r) => r.label.includes('contracting'))!;
+    expect(sum(turned.sizes)).toBe(84);
+    expect(turned.sizes.slice(0, 8)).toEqual([7, 1, 4, 2, 4, 3, 4, 4]);
   });
 });

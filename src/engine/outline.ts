@@ -10,6 +10,7 @@ import { barBeat } from './sections';
 import type { Grid } from './grid';
 import type { Meter } from './types';
 import { statementsOf } from './yati';
+import { phrasesOf, expandingOf } from './expanding';
 
 export interface OutlineSpan {
   /** Pulses from the passage's start. */
@@ -111,6 +112,18 @@ export function outlineOf(sizes: readonly number[]): OutlineSpan[] {
   const whole = read(sizes);
   if (whole) {
     put(whole, 0, isCut(whole, 0));
+    return out;
+  }
+  // expanding (or contracting) phrases: each the one before and a cell more (expanding.ts)
+  const ex = expandingOf(sizes);
+  if (ex) {
+    let at = 0;
+    for (const p of phrasesOf(ex)) {
+      out.push({ a: pos[at]!, b: pos[Math.min(N, at + p.length)]!, depth: 0, kind: 'statement' });
+      at += p.length;
+    }
+    // a cut phrase lands where its missing last tile would begin: the passage's end
+    out[out.length - 1]!.b = pos[N]!;
     return out;
   }
   // a korvai: a yati of at least two tiles, then a mora (three statements) to the end; a mora
