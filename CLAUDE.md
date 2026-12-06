@@ -61,6 +61,8 @@ src/engine/        pure TS, no React/DOM. Fully unit + property tested.
   longforms.ts     Land's long forms: korvai, tail, halving (kuraippu), chain, nested, gati
   outline.ts       outlineOf (statements of a passage), whereWords / isOnOne (where a pulse is)
   notation.ts      the notation layer: strokes inside a group (drums), notes (valuesFor, notesOf)
+  pitch.ts         pitches: spelling, clefs, staff steps, keys, accidentals (the pitched layer)
+  pitched.ts       pitches on strokes (doc.pitches), carryPitches, keys / clefs over time
   ops/edit.ts      text-editor ops: insertGroups, replaceGroups, resizeGroup(s), reverseGroups,
                    copyGroups, formatGroups / parseGroups ("3 (2) 4"), trimEdge
 src/state/         Zustand store: document (undo/redo) + ui; actions.ts, editing.ts (caret)
@@ -1259,7 +1261,7 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   korvai (a yati of ≥ 2 tiles, then a mora to the end, gapped moras first); inner tihais at
   depth 1. state/outline.ts `outlineMarks` (cached by doc + region): the selection, else each
   passage (silences at its edges trimmed). Drawn under the band like totals: `geometry(…,
-  extra)` levels totals and outline together (totals' indices first); `drawOutline` (dashed,
+extra)` levels totals and outline together (totals' indices first); `drawOutline` (dashed,
   `--sel`, labels via `whereWords`, "on 1" in red). Not on the stage or in print.
 - **Browse → Woven** (`woven`, `wovenLabel`): pairs a b of one sum, a stepping ±1/±2, ≥ 3 pairs.
 - **Practice**: `ui.silentOne` (the piece's 1: no landing click and no stroke at pulse 0, not in
@@ -1286,7 +1288,6 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   pattern as the one that changes (`Xs`; the most frequent first), so `1 2 1 2 1 2 1` gives the
   held 2s 1 → 2 → 3; `outlineOf` reads no inner tihai in a run of one size.
 - **Vary → Keep the ending** (`vary-rhyme`): locks the last ⌈n/3⌉ tiles (a kaida's rhyme).
-
 
 ### Calm round (user request: simple, clean, spacious, every capability kept)
 
@@ -1325,7 +1326,6 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   `listKeys` (fillParts) walks every list; focus previews in all three.
 - Words: the panel is **Fill** ("Fill…" in the bars and menus, "Fill it…" in the state line); the
   Use bar's in-place button is **Variations**.
-
 
 ### The notation layer (user request: Western notes under the tiles; engine/notation.ts)
 
@@ -1378,3 +1378,30 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
   engraving, not the proportional staff). MIDI: with any strokes the piece is a drum part on
   channel 10, high `HIGH_DRUM` 62 (mute high conga), low `LOW_DRUM` 64 (low conga), accent
   velocity 124 on the first stroke; pieces without strokes export as before.
+
+### The pitched layer: groundwork (user request; build round next; docs/pitch-layer.md)
+
+- **Model** (engine/pitch.ts, pure): spelled pitches ("Eb4", C4 = MIDI 60; `parsePitch` reads
+  # b x ## bb ♯ ♭ ♮ 𝄪 𝄫, `formatPitch` writes ASCII, `showPitch` signs), `midiOf`, `freqOf`,
+  `Clef` treble | bass, `staffStep` (0 = middle line, lines ±4, ledgers beyond), `keySignature`,
+  `keyAlter`, `keyName`, `spell(midi, fifths)`, `transposeInKey`, and the accidental rule
+  `accidentalsShown` (a sign holds to the bar line; a new key resets; a tied note shows none
+  and holds nothing; a chord's notes are judged together). `pitchLevel(midi)` levels the sine.
+- **On the document**: `doc.pitches {groupId: string[][]}`, one list per stroke (`strokesOf`),
+  several names = a chord, empty = unpitched. `pitchesOf`, `setPitches`, `setStrokePitches`,
+  `copyPitches`. **Carried like strokes** (the store's `commit`: `carryPitches(prev,
+carryStrokes(prev, next))`): same strokes keep them, a new stroke takes the pitch sounding at
+  its onset (`byOnset`), a split shares them by time, a merge joins them (and `carryStrokes`
+  keeps the strokes of merged groups that sing, so no note is lost), other resizes by index.
+  `run()` keeps them past `joinRests`; copy / paste / Duplicate / sliceRange carry them
+  (`GroupSpec.pitches`, `placeChords`).
+- **Keys and clefs**: `meter.keys {at, fifths, mode?}` and `meter.clefs {at, clef}` ride in
+  `Form` (snapped by every meter op; a change equal to what holds is dropped; one inside cut
+  bars moves to the cut). `keyAt`, `clefAt`, `setKey(doc, k, key|null)`, `setClef`.
+- `pitchedStrokes(doc)`: every sung stroke in time order with its key, clef, bar and the signs
+  to show (for the drawing to come).
+- **Sound**: `playPitch(t, names, seconds, level)` (voices.ts) = a plain sine per note
+  (`sine` in context.ts: 12 ms attack, falls to ⅔, soft release), chords shared out, on the
+  drum fader for now; `ui.pitch(names)` for writing. Nothing calls them yet.
+- File: `FileGroup.pitches`, `keys`, `clefs` (docs/file-format.md). Not drawn, not played, no UI
+  yet: the decisions are open (docs/pitch-layer.md).
