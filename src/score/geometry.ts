@@ -1,6 +1,31 @@
-import { buildGrid, clamp, EPS, floorPulse, isSpace, nearestPulse, staffOver, totalLevels } from '../engine';
+import {
+  buildGrid,
+  clamp,
+  barMap,
+  EPS,
+  floorPulse,
+  isSpace,
+  keyAt,
+  melodySpans,
+  nearestPulse,
+  staffNotes,
+  staffOver,
+  totalLevels,
+} from '../engine';
 import type { Doc, Grid, Item, NotesMode } from '../engine';
 import { rowLayout } from './rows';
+import {
+  flaggedOf,
+  keyChangeRoom,
+  knotT,
+  knotX,
+  onsetsOf,
+  SMALL_CLEF_W,
+  SP,
+  startRoom,
+  warpRow,
+} from './spacing';
+import type { Room } from './spacing';
 
 /** Layout constants (CSS pixels). */
 /**
@@ -31,7 +56,22 @@ export interface Row {
   manual: boolean;
   /** Beat width in this row (wider than `Geo.bw` when short rows are fitted to the width). */
   bw: number;
+  /**
+   * A row with the melody's staff makes room for clefs, keys and accidentals (score/spacing.ts):
+   * its pulses' times and x. Absent = plain proportional. Always go through `rowX` / `rowT`.
+   */
+  kt?: number[];
+  kx?: number[];
+  /** Per knot: x where the room made before it begins (a clef, a key: drawn from there). */
+  kl?: number[];
 }
+
+/** x of time t in a row (canvas px). */
+export const rowX = (row: Row, t: number) =>
+  row.kt ? knotX(row.kt, row.kx!, row.bw, t) : L.margin + (t - row.b0) * row.bw;
+/** Time at x in a row (unclamped). */
+export const rowT = (row: Row, x: number) =>
+  row.kt ? knotT(row.kt, row.kx!, row.bw, x) : row.b0 + (x - L.margin) / row.bw;
 
 export interface Geo {
   w: number;
@@ -62,6 +102,10 @@ export interface Geo {
   staff: number[];
   /** How notes are shown (the device's view): where set, everywhere, or not at all. */
   notes: NotesMode;
+  /** Per row: the melody's five-line staff under the drum staff (`MEL_H`, or 0). */
+  mel: number[];
+  /** How the melody's staff is shown (the device's view). */
+  melody: NotesMode;
   /** Each total's stacking level (0 = right under the band), index by index. */
   totalLevels: number[];
   grid: Grid;
@@ -72,6 +116,11 @@ const BAND_END = L.numH + L.gap1 + L.tileH + L.bandGap + L.bandH;
 
 /** Height of the staff of the notation layer under a row's band (where it has notes). */
 export const STAFF_H = 62;
+
+/** Height of the melody's staff (five lines in the middle, room for ledger lines and stems). */
+export const MEL_H = 112;
+/** The middle line of the melody's staff, from its top. */
+export const MEL_MID = 56;
 
 /** Height of one level of totals under the band. */
 export const TOTAL_H = 18;
@@ -103,6 +152,8 @@ export function geometry(
   extra: readonly { a: number; b: number }[] = [],
   /** How notes are shown (the notation layer); rows with notes get a staff under the band. */
   notes: NotesMode = 'off',
+  /** How the melody's staff is shown; rows with it get room for clefs, keys and accidentals. */
+  melody: NotesMode = 'off',
 ): Geo {
   const B = doc.meter.beatsPerCycle;
   const rows: Row[] = rowLayout(doc.meter, perRow).map((r) => ({
@@ -132,8 +183,12 @@ export function geometry(
     names[r] = NAMES_H;
   });
   const staff = rows.map((r) => (staffOver(doc, notes, r.b0, r.b0 + r.nb) ? STAFF_H : 0));
+  const grid = buildGrid(doc.meter);
+  const mel = rows.map((r) => (melodySpans(doc, melody, r.b0, r.b0 + r.nb).length ? MEL_H : 0));
+  if (mel.some((h) => h)) spaceRows(doc, grid, rows, mel, melody);
   const tops: number[] = [L.top];
-  for (let r = 0; r < rows.length; r++) tops.push(tops[r]! + stride + names[r]! + staff[r]!);
+  for (let r = 0; r < rows.length; r++)
+    tops.push(tops[r]! + stride + names[r]! + staff[r]! + mel[r]!);
   return {
     w: width,
     // room under the last row for the knobs of a caret or a range
@@ -149,9 +204,74 @@ export function geometry(
     under,
     staff,
     notes,
+    mel,
+    melody,
     totalLevels: totalLv,
-    grid: buildGrid(doc.meter),
+    grid,
   };
+}
+
+/** Rows with the melody's staff make room for its clefs, keys and accidentals (spacing.ts). */
+function spaceRows(doc: Doc, grid: Grid, rows: Row[], mel: number[], mode: NotesMode) {
+  const pieces = staffNotes(doc);
+  const flagged = flaggedOf(pieces);
+  const { times } = grid;
+  const pulse = (t: number) => nearestPulse(grid, t);
+  rows.forEach((row, r) => {
+    if (!mel[r]) return;
+    const spans = melodySpans(doc, mode, row.b0, row.b0 + row.nb);
+    const inSpan = (t: number) => spans.some((s) => t >= s.a - EPS && t < s.b - EPS);
+    const rooms: Room[] = [];
+    // where the staff begins in this row: a clef and the key
+    for (const s of spans)
+      rooms.push({ k: pulse(s.a), px: startRoom(keyAt(doc.meter, s.a).fifths) });
+    const starts = new Set(rooms.map((x) => x.k));
+    // changes of key or clef inside the row
+    for (const v of doc.meter.keys ?? []) {
+      const k = pulse(v.at);
+      if (k > row.k0 && k < row.k1 && inSpan(v.at) && !starts.has(k))
+        rooms.push({ k, px: keyChangeRoom(keyAt(doc.meter, v.at - EPS).fifths, v.fifths) });
+    }
+    for (const v of doc.meter.clefs ?? []) {
+      const k = pulse(v.at);
+      if (k > row.k0 && k < row.k1 && inSpan(v.at) && !starts.has(k))
+        rooms.push({ k, px: 0.35 * SP + SMALL_CLEF_W + 0.35 * SP });
+    }
+    const mine = pieces.filter((p) => p.k >= row.k0 && p.k < row.k1 && inSpan(times[p.k]!));
+    const bm = barMap(doc.meter);
+    const bars = new Set(bm.barStarts.map((b) => grid.pre[b]!).filter((k) => k > row.k0));
+    const onsets = onsetsOf(wholeRests(doc, grid, mine), flagged, bars);
+    const width = row.nb * row.bw;
+    const w = warpRow(grid, row.k0, row.k1, L.margin, width, rooms, onsets);
+    row.kt = w.kt;
+    row.kx = w.kx;
+    row.kl = w.kl;
+    row.bw = w.bw;
+  });
+}
+
+/**
+ * The pieces of a row as drawn: a bar with no note at all (wholly in the row) is one whole-bar
+ * rest, not a rest per beat.
+ */
+export function wholeRests<T extends { k: number; rest: boolean; bar: number; len: number }>(
+  doc: Doc,
+  grid: Grid,
+  pieces: readonly T[],
+): T[] {
+  const byBar = new Map<number, T[]>();
+  for (const p of pieces) byBar.set(p.bar, [...(byBar.get(p.bar) ?? []), p]);
+  const out: T[] = [];
+  for (const list of byBar.values()) {
+    if (list.length > 1 && list.every((p) => p.rest)) {
+      const a = list[0]!.k;
+      const b = list[list.length - 1]!.k + list[list.length - 1]!.len;
+      out.push({ ...list[0]!, len: b - a, whole: true });
+    } else out.push(...list);
+  }
+  void doc;
+  void grid;
+  return out;
 }
 
 /** Row containing time t (a time on a row boundary belongs to the next row). */
@@ -168,7 +288,7 @@ export function rowStartingAt(g: Geo, t: number): number {
 }
 
 /** Right edge x of a row. */
-export const rowEndX = (g: Geo, r: number) => L.margin + g.rows[r]!.nb * g.rows[r]!.bw;
+export const rowEndX = (g: Geo, r: number) => rowX(g.rows[r]!, g.rows[r]!.b0 + g.rows[r]!.nb);
 
 /** Top of a row's number line (below its lane and names line, when there are any). */
 export const rowTop = (g: Geo, r: number) => g.tops[r]! + g.lane + g.names[r]!;
@@ -189,10 +309,10 @@ export const bandY = (g: Geo, r: number) => tileY(g, r) + L.tileH + L.bandGap;
 /** x position and row of a time in beats. A time on a row boundary belongs to the next row. */
 export function xOf(g: Geo, t: number): { x: number; r: number } {
   const r = rowOf(g, t);
-  return { x: L.margin + (t - g.rows[r]!.b0) * g.rows[r]!.bw, r };
+  return { x: rowX(g.rows[r]!, t), r };
 }
 
-export type Zone = 'lane' | 'tiles' | 'totals' | 'staff';
+export type Zone = 'lane' | 'tiles' | 'totals' | 'staff' | 'melody';
 
 export interface Hit {
   r: number;
@@ -209,7 +329,7 @@ export function hit(g: Geo, x: number, y: number): Hit {
   const r = rowAtY(g, y);
   const row = g.rows[r]!;
   const ry = y - rowTop(g, r);
-  const raw = (x - L.margin) / row.bw;
+  const raw = rowT(row, x) - row.b0;
   const local = clamp(raw, 0, row.nb);
   const t = row.b0 + local;
   // the beat under the pointer, kept inside the row (rows may start or end mid-beat)
@@ -228,11 +348,13 @@ export function hit(g: Geo, x: number, y: number): Hit {
         ? 'tiles'
         : g.staff[r] && ry >= BAND_END && ry < BAND_END + g.staff[r]!
           ? 'staff'
-          : g.under &&
-              ry >= BAND_END + g.staff[r]! &&
-              ry < BAND_END + g.staff[r]! + g.under
-            ? 'totals'
-            : 'lane',
+          : g.mel[r] && ry >= BAND_END + g.staff[r]! && ry < BAND_END + g.staff[r]! + g.mel[r]!
+            ? 'melody'
+            : g.under &&
+                ry >= BAND_END + g.staff[r]! + g.mel[r]! &&
+                ry < BAND_END + g.staff[r]! + g.mel[r]! + g.under
+              ? 'totals'
+              : 'lane',
     beat,
     outside: raw > row.nb + 0.15,
   };
@@ -410,9 +532,11 @@ export function hitTrimGrip(
 }
 
 /** Top of the totals under a row's band (level 0); level n is TOTAL_H × n lower. */
-export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + g.staff[r]! + 2;
+export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + g.staff[r]! + g.mel[r]! + 2;
 /** Top of a row's staff (right under its band). */
 export const staffY = (g: Geo, r: number) => rowTop(g, r) + BAND_END;
+/** Top of a row's melody staff (under the drum staff). */
+export const melY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + g.staff[r]!;
 
 /** The total whose bracket is under the pointer (index into meter.totals), or -1. */
 export function totalAt(g: Geo, doc: Doc, x: number, y: number): number {

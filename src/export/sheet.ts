@@ -1,3 +1,4 @@
+import { loadMusicFont } from '../score/musicFont';
 import * as E from '../engine';
 import type { Doc, NotesMode, StaffGuides } from '../engine';
 import { PRINT_PALETTE } from '../score/colors';
@@ -32,6 +33,7 @@ export interface SheetInput {
   fitRows?: boolean;
   /** The notation layer as the screen shows it (where set, everywhere, off). */
   notes?: NotesMode;
+  melody?: NotesMode;
   staffGuides?: StaffGuides;
   /** A picture rather than a page: the first page only, cut off under the last row. */
   crop?: boolean;
@@ -71,12 +73,21 @@ export async function renderSheet(input: SheetInput): Promise<HTMLCanvasElement[
     document.fonts?.load(FONT.body),
     document.fonts?.load(FONT.bodyBold),
     document.fonts?.load(FONT.mono),
+    loadMusicFont(),
   ]);
   const { doc, title } = input;
   const P = PRINT_PALETTE;
   const contentW = PAGE.w - 2 * M.x;
   const scale = contentW / SCORE_W;
-  const g = geometry(SCORE_W, doc, input.perRow, input.fitRows, [], input.notes ?? 'off');
+  const g = geometry(
+    SCORE_W,
+    doc,
+    input.perRow,
+    input.fitRows,
+    [],
+    input.notes ?? 'off',
+    input.melody ?? 'off',
+  );
   const footerY = PAGE.h - M.bottom + 22;
 
   const pages: HTMLCanvasElement[] = [];

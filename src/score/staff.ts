@@ -7,7 +7,7 @@
 import { barMap, notesOf } from '../engine';
 import type { Doc, ItemId, Note, StaffGuides } from '../engine';
 import type { Palette } from './colors';
-import { L, rowOf, staffY, STAFF_H } from './geometry';
+import { L, rowEndX, rowOf, rowX, staffY, STAFF_H } from './geometry';
 import type { Geo } from './geometry';
 
 /** The two lines, from the top of the staff. */
@@ -51,7 +51,7 @@ export function noteSpots(g: Geo, doc: Doc): NoteSpot[] {
     const row = g.rows[r]!;
     out.push({
       note,
-      x: L.margin + (t - row.b0) * row.bw,
+      x: rowX(row, t),
       y: staffY(g, r) + (note.low ? STAFF_LOW : STAFF_HIGH),
       r,
     });
@@ -97,7 +97,7 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
     if (!g.staff[r] || !seen(r)) continue;
     const row = g.rows[r]!;
     const top = staffY(g, r);
-    const xAt = (t: number) => L.margin + (t - row.b0) * row.bw;
+    const xAt = (t: number) => rowX(row, t);
     const ok = readable(g, r);
     for (const sp of spansOf(g, doc, r)) {
       const atRowStart = sp.a <= row.b0 + EPS;
@@ -259,7 +259,7 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
   c.globalAlpha = 1;
 }
 
-const rowEnd = (g: Geo, r: number) => L.margin + g.rows[r]!.nb * g.rows[r]!.bw;
+const rowEnd = (g: Geo, r: number) => rowEndX(g, r);
 
 /** The pulse at time t (times are ascending). */
 function nearestK(times: readonly number[], t: number): number {

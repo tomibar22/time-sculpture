@@ -1,4 +1,4 @@
-import { L, rowAtY, rowOf, rowTop } from './geometry';
+import { rowAtY, rowOf, rowT, rowTop } from './geometry';
 import type { Geo } from './geometry';
 
 /**
@@ -40,8 +40,8 @@ export function anchorAtPoint(clientX: number, clientY: number): Anchor | null {
   const y = clientY - box.top;
   const r = rowAtY(g, y);
   const row = g.rows[r]!;
-  const x = Math.max(0, Math.min(row.nb, (clientX - box.left - L.margin) / row.bw));
-  return { t: row.b0 + x, dy: y - rowTop(g, r), y: clientY };
+  const t = Math.max(row.b0, Math.min(row.b0 + row.nb, rowT(row, clientX - box.left)));
+  return { t, dy: y - rowTop(g, r), y: clientY };
 }
 
 /** The row at the top of what is visible (below the top edge of the screen). */

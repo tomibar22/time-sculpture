@@ -354,7 +354,7 @@ export async function exportMidi(): Promise<void> {
 /** The first page of the printed sheet as a picture (PNG), to send or post. */
 export async function exportImage(): Promise<void> {
   const { renderSheet } = await import('../export/sheet');
-  const { tempo, currentName, perRow, fitRows, notes, staffGuides } = ui();
+  const { tempo, currentName, perRow, fitRows, notes, melody, staffGuides } = ui();
   const pages = await renderSheet({
     doc: useDocStore.getState().doc,
     title: currentName,
@@ -362,6 +362,7 @@ export async function exportImage(): Promise<void> {
     perRow,
     fitRows,
     notes,
+    melody,
     staffGuides,
     crop: true,
   });
@@ -487,7 +488,7 @@ export async function shareLink(): Promise<string> {
 /** Save the composition as a printed score sheet (PDF). The renderer loads on demand. */
 export async function exportPdf(): Promise<void> {
   const { sheetPdf } = await import('../export/sheet');
-  const { tempo, currentName, perRow, fitRows, notes, staffGuides } = ui();
+  const { tempo, currentName, perRow, fitRows, notes, melody, staffGuides } = ui();
   toast('Preparing the PDF…');
   const blob = await sheetPdf({
     doc: useDocStore.getState().doc,
@@ -495,6 +496,7 @@ export async function exportPdf(): Promise<void> {
     tempo,
     perRow,
     notes,
+    melody,
     staffGuides,
     fitRows,
   });

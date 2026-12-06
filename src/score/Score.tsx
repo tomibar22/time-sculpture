@@ -36,6 +36,7 @@ import {
   itemAt,
   L,
   rowOf,
+  rowT,
   rowTop,
   slotAt,
   totalAt,
@@ -202,6 +203,7 @@ export function Score() {
       s.fitRows,
       outline ?? [],
       s.overview ? 'off' : s.notes,
+      s.overview ? 'off' : s.melody,
     );
     geo.current = g;
     view.geo = g;
@@ -257,6 +259,7 @@ export function Score() {
         armed: byTouch.current ? new Set(s.selection) : null,
         playStart: stage ? null : s.playStart,
         mainTempo: s.tempo,
+        onFont: () => request(),
         cursor: stage ? null : s.caret,
         range: stage ? null : s.range,
         doomed: stage ? null : doomedSpan(doc, s.doomed),
@@ -768,7 +771,7 @@ export function Score() {
     if (g.lane && y < rowTop(g, h.r) - g.names[h.r]! && y >= blockTop(g, h.r)) {
       const voltas = doc.meter.voltas ?? [];
       const row = g.rows[h.r]!;
-      const t = row.b0 + (x - L.margin) / row.bw;
+      const t = rowT(row, x);
       const i = voltas.findIndex((v) => t >= v.a - 0.05 && t <= v.b + 0.05);
       if (i >= 0) return void setUi({ voltaDialog: { index: i } });
     }

@@ -24,6 +24,7 @@ import {
   rowOf,
   rowStartingAt,
   rowTop,
+  rowX,
   segments,
   tileY,
   TOTAL_H,
@@ -31,6 +32,7 @@ import {
   xOf,
 } from './geometry';
 import type { Geo } from './geometry';
+import { drawMelody } from './melody';
 import { drawStaff } from './staff';
 
 /** A bracket of the outline under the band (beats), with where it lands, if said. */
@@ -113,6 +115,10 @@ export interface DrawState {
   clicks?: { pat: ClickPattern; phase: number; beats: boolean; ticks: boolean } | null;
   /** Guides in the notes' staff (the device's choice). */
   staffGuides?: StaffGuides;
+  /** Writing the melody: the pitch about to be written at the caret (a ghost head). */
+  melodyCursor?: { k: number; pitch: string | null } | null;
+  /** Redraw when the music font has arrived. */
+  onFont?: () => void;
 }
 
 /** How long (in beats) a group's ring keeps the extra weight of its onset. */
@@ -207,8 +213,8 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     const by = bandY(g, r);
     const bw = row.bw;
     const showNumbers = bw >= 15;
-    const xAt = (t: number) => L.margin + (t - row.b0) * bw;
-    const rowW = row.nb * bw;
+    const xAt = (t: number) => rowX(row, t);
+    const rowW = rowX(row, row.b0 + row.nb) - L.margin;
     const bFirst = Math.floor(row.b0 + EPS_D);
     const bLast = Math.ceil(row.b0 + row.nb - EPS_D) - 1;
 
@@ -387,7 +393,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
       for (const seg of segments(g, a, x.n)) {
         if (!seen(seg.r)) continue;
         const p0 = xOf(g, seg.t0);
-        const p1x = L.margin + (seg.t1 - g.rows[seg.r]!.b0) * g.rows[seg.r]!.bw;
+        const p1x = rowX(g.rows[seg.r]!, seg.t1);
         const ty = tileY(g, seg.r) + dy;
         const X = p0.x + (seg.first ? 2 : 0);
         const W = p1x - p0.x - (seg.first ? 2 : 0) - (seg.last ? 2 : 0);
@@ -634,8 +640,8 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
         const a = Math.max(m.a, row.b0);
         const b = Math.min(m.b, row.b0 + row.nb);
         if (b <= a) continue;
-        const x0 = L.margin + (a - row.b0) * row.bw;
-        const x1 = L.margin + (b - row.b0) * row.bw;
+        const x0 = rowX(row, a);
+        const x1 = rowX(row, b);
         const y0 = tileY(g, r) - 3;
         const h = L.tileH + 6;
         c.save();
@@ -667,8 +673,8 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
       const a = Math.max(s.doomed.t0, row.b0);
       const b = Math.min(s.doomed.t1, row.b0 + row.nb);
       if (b <= a) continue;
-      const x0 = L.margin + (a - row.b0) * row.bw;
-      const x1 = L.margin + (b - row.b0) * row.bw;
+      const x0 = rowX(row, a);
+      const x1 = rowX(row, b);
       const top = rowTop(g, r);
       const h = tileY(g, r) + L.tileH + 8 - top;
       c.fillStyle = P.land;
@@ -687,8 +693,8 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
       const a = Math.max(s.swapA.t0, row.b0);
       const b = Math.min(s.swapA.t1, row.b0 + row.nb);
       if (b <= a + 1e-9) continue;
-      const x0 = L.margin + (a - row.b0) * row.bw;
-      const x1 = L.margin + (b - row.b0) * row.bw;
+      const x0 = rowX(row, a);
+      const x1 = rowX(row, b);
       const ty = tileY(g, r);
       c.fillStyle = P.sel;
       c.globalAlpha = 0.1;
@@ -706,7 +712,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     // a translucent band over the selected pulses, row by row, with clear edges
     for (const seg of segments(g, s.range.a, s.range.b - s.range.a)) {
       const x0 = xOf(g, seg.t0).x;
-      const x1 = L.margin + (seg.t1 - g.rows[seg.r]!.b0) * g.rows[seg.r]!.bw;
+      const x1 = rowX(g.rows[seg.r]!, seg.t1);
       const ty = tileY(g, seg.r);
       c.fillStyle = P.sel;
       c.globalAlpha = 0.16;
@@ -792,7 +798,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
       for (let M = Math.ceil(m0 - 1e-9); M <= m1 + 1e-9; M++) {
         const t = fromMain(doc.meter, M);
         if (t < row.b0 - 1e-9 || t > row.b0 + row.nb + 1e-9) continue;
-        const x = L.margin + (t - row.b0) * row.bw;
+        const x = rowX(row, t);
         const down = M % mainBar === 0;
         c.fillStyle = down ? P.land : P.muted;
         c.globalAlpha = down ? 0.75 : 0.6;
@@ -890,6 +896,20 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     },
     P,
   );
+  drawMelody(
+    c,
+    g,
+    {
+      doc,
+      playhead: s.playhead,
+      range: s.range ?? null,
+      cursor: s.melodyCursor ?? null,
+      reveal: s.reveal ?? null,
+      view: s.view ?? null,
+      onFont: s.onFont,
+    },
+    P,
+  );
   drawTotals(c, g, doc, P, s.reveal ?? null);
   if (s.outline?.length) drawOutline(c, g, s.outline, (doc.meter.totals ?? []).length, P);
 
@@ -958,8 +978,8 @@ function drawTotals(
       const row = g.rows[r]!;
       const t0 = Math.max(v.a, row.b0);
       const t1 = Math.min(v.b, row.b0 + row.nb);
-      const x0 = L.margin + (t0 - row.b0) * row.bw + (r === ra ? 3 : 0);
-      const x1 = L.margin + (t1 - row.b0) * row.bw - (r === rb ? 3 : 0);
+      const x0 = rowX(row, t0) + (r === ra ? 3 : 0);
+      const x1 = rowX(row, t1) - (r === rb ? 3 : 0);
       const y = totalsY(g, r) + lv * TOTAL_H;
       const mid = y + 9;
       c.fillStyle = P.fg;
@@ -1009,8 +1029,8 @@ function drawOutline(
       const row = g.rows[r]!;
       const t0 = Math.max(m.a, row.b0);
       const t1 = Math.min(m.b, row.b0 + row.nb);
-      const x0 = L.margin + (t0 - row.b0) * row.bw + (r === ra ? 2 : 0);
-      const x1 = L.margin + (t1 - row.b0) * row.bw - (r === rb ? 2 : 0);
+      const x0 = rowX(row, t0) + (r === ra ? 2 : 0);
+      const x1 = rowX(row, t1) - (r === rb ? 2 : 0);
       const y = totalsY(g, r) + lv * TOTAL_H;
       const mid = y + 9;
       c.setLineDash(m.yati ? [2, 3] : [5, 3]);
@@ -1034,7 +1054,7 @@ function drawOutline(
     if (!m.label) return;
     // where it lands, at its end: a pill in the card's colour over the line
     const row = g.rows[rb]!;
-    const xe = L.margin + (m.b - row.b0) * row.bw - 2;
+    const xe = rowX(row, m.b) - 2;
     const y = totalsY(g, rb) + lv * TOTAL_H + 9;
     c.font = `700 10px ${MONO}`;
     const w = c.measureText(m.label).width + 8;
@@ -1053,7 +1073,7 @@ function drawOutline(
 export function endPoint(g: Geo, t: number): { x: number; r: number } {
   const r = rowOf(g, t - 1e-6);
   const row = g.rows[r]!;
-  return { x: L.margin + (t - row.b0) * row.bw, r };
+  return { x: rowX(row, t), r };
 }
 
 /**
@@ -1132,8 +1152,8 @@ function drawForm(c: CanvasRenderingContext2D, g: Geo, doc: Doc, P: Palette): vo
       const row = g.rows[r]!;
       const t0 = Math.max(v.a, row.b0);
       const t1 = Math.min(v.b, row.b0 + row.nb);
-      const x0 = L.margin + (t0 - row.b0) * row.bw + (r === ra ? 2 : 0);
-      const x1 = L.margin + (t1 - row.b0) * row.bw - (r === rb ? 2 : 0);
+      const x0 = rowX(row, t0) + (r === ra ? 2 : 0);
+      const x1 = rowX(row, t1) - (r === rb ? 2 : 0);
       const top = blockTop(g, r) + 2;
       const bottom = rowTop(g, r) - g.names[r]! - 1;
       c.fillStyle = P.fg;

@@ -319,9 +319,11 @@ export function staffNotes(doc: Doc): StaffNote[] {
     if (n.ka > last) rests(last, n.ka);
     const t0 = g.times[n.ka]!;
     const cuts = [n.ka];
+    // written music never lets a note cross a bar line: it is tied over it (always, unlike the
+    // drum layer, whose notes follow the tiles); `tied` stretches cut at beat lines too
     if (spanAt(meter, 'tied', t0)) {
       for (let b = beatOf(n.ka) + 1; b < g.NB && g.pre[b]! < n.kb; b++) cuts.push(g.pre[b]!);
-    } else if (spanAt(meter, 'barTied', t0)) {
+    } else {
       for (const b of bm.barStarts) if (g.pre[b]! > n.ka && g.pre[b]! < n.kb) cuts.push(g.pre[b]!);
     }
     cuts.push(n.kb);
@@ -359,3 +361,24 @@ const staffCache = new WeakMap<Meter, StaffNote[]>();
 
 /** The pulse nearest time t (helper for callers that hold beats). */
 export const pulseAt = (meter: Meter, t: number) => nearestPulse(buildGrid(meter), t);
+
+/** Is the melody's staff shown anywhere in [a, b) (beats)? `mode` as for the drum layer's notes. */
+export function melodyOver(doc: Doc, mode: 'set' | 'all' | 'off', a: number, b: number): boolean {
+  if (mode === 'all') return true;
+  if (mode === 'off') return false;
+  return (doc.meter.melodyStaves ?? []).some((s) => s.a < b - EPS && s.b > a + EPS);
+}
+
+/** The stretches of [a, b) (beats) where the melody's staff is shown. */
+export function melodySpans(
+  doc: Doc,
+  mode: 'set' | 'all' | 'off',
+  a: number,
+  b: number,
+): { a: number; b: number }[] {
+  if (mode === 'off') return [];
+  if (mode === 'all') return [{ a, b }];
+  return (doc.meter.melodyStaves ?? [])
+    .map((s) => ({ a: Math.max(s.a, a), b: Math.min(s.b, b) }))
+    .filter((s) => s.b > s.a + EPS);
+}

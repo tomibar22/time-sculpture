@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { checkInvariants, docFrom, makeMeter } from '../doc';
 import { setSubdivision, appendBars, prependBars } from '../ops/meter';
 import { insertBars, removeBars } from '../ops/bars';
-import { toggleSpan } from '../form';
 import {
   clefAt,
   eraseMelody,
@@ -150,7 +149,7 @@ describe('the staff notes', () => {
     ]);
   });
 
-  it('a key change starts the accidentals afresh; a long note tied at the bar line when asked', () => {
+  it('a key change starts the accidentals afresh; a long note is always tied at the bar line', () => {
     let d = setKey(doc0(), 0, { fifths: 1 }).doc; // G major: F♯ in the key
     d = w(d, 0, 2, 'F#4');
     d = w(d, 14, 20, 'F4');
@@ -158,9 +157,8 @@ describe('the staff notes', () => {
       staffNotes(d)
         .filter((n) => !n.rest)
         .map((n) => n.shown[0]),
-    ).toEqual([null, 0]);
-    const tied = toggleSpan(d, 'barTied', 0, 32).doc;
-    const parts = staffNotes(tied).filter((n) => n.note === 1);
+    ).toEqual([null, 0, null]);
+    const parts = staffNotes(d).filter((n) => n.note === 1);
     expect(parts.map((n) => [n.k, n.len, n.tie])).toEqual([
       [14, 2, true],
       [16, 4, false],

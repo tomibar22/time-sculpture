@@ -94,6 +94,8 @@ export interface DevicePrefs {
   outline: boolean;
   /** The notation layer: notes where set, under every row, or hidden (see engine/notation.ts). */
   notes: NotesMode;
+  /** The melody's five-line staff: where set, under every row, or hidden (engine/pitched.ts). */
+  melody: NotesMode;
   /** Guides in the staff: every pulse (the default), beats only, or none. */
   staffGuides: StaffGuides;
   /**
@@ -173,6 +175,7 @@ function loadPrefs(): Partial<DevicePrefs> {
     if (typeof p.landDrum === 'boolean') out.landDrum = p.landDrum;
     if (typeof p.outline === 'boolean') out.outline = p.outline;
     if (p.notes === 'set' || p.notes === 'all' || p.notes === 'off') out.notes = p.notes;
+    if (p.melody === 'set' || p.melody === 'all' || p.melody === 'off') out.melody = p.melody;
     if (p.staffGuides === 'pulses' || p.staffGuides === 'beats' || p.staffGuides === 'none')
       out.staffGuides = p.staffGuides;
     if (typeof p.silentOne === 'boolean') out.silentOne = p.silentOne;
@@ -399,6 +402,7 @@ export interface UiState {
   countSub: boolean;
   outline: boolean;
   notes: NotesMode;
+  melody: NotesMode;
   staffGuides: StaffGuides;
   /** The notes dialog (how a group is played, on which drums) is open for this group. */
   notesDialog: { id: ItemId } | null;
@@ -548,6 +552,7 @@ export const useUiStore = create<UiState>((set) => ({
   landDrum: true,
   outline: false,
   notes: 'set',
+  melody: 'set',
   staffGuides: 'pulses',
   notesDialog: null,
   hiddenBeat: { on: false, every: 3 },
@@ -626,6 +631,7 @@ useUiStore.subscribe((s, p) => {
     s.speedUp !== p.speedUp ||
     s.outline !== p.outline ||
     s.notes !== p.notes ||
+    s.melody !== p.melody ||
     s.staffGuides !== p.staffGuides ||
     s.hiddenBeat !== p.hiddenBeat ||
     s.silentOne !== p.silentOne ||
@@ -652,6 +658,7 @@ useUiStore.subscribe((s, p) => {
       speedUp: s.speedUp,
       outline: s.outline,
       notes: s.notes,
+      melody: s.melody,
       staffGuides: s.staffGuides,
       hiddenBeat: s.hiddenBeat,
       silentOne: s.silentOne,
