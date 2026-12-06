@@ -278,7 +278,7 @@ function spaceRows(
 
 /**
  * What each drum note needs (staff.ts draws them): its head on the pulse's tick, a dot after it,
- * a flag when it is a lone eighth (eighths side by side in a beat and a tile are beamed).
+ * a flag when it is a lone eighth (eighths side by side in a tile are beamed).
  */
 export function drumOnsets(notes: readonly Note[]): Onset[] {
   const out: Onset[] = [];
@@ -287,8 +287,8 @@ export function drumOnsets(notes: readonly Note[]): Onset[] {
     const next = notes[i + 1];
     const beamed =
       n.len === 1 &&
-      ((prev?.len === 1 && prev.k + 1 === n.k && prev.beat === n.beat && prev.id === n.id) ||
-        (next?.len === 1 && n.k + 1 === next.k && next.beat === n.beat && next.id === n.id));
+      ((prev?.len === 1 && prev.k + 1 === n.k && prev.id === n.id) ||
+        (next?.len === 1 && n.k + 1 === next.k && next.id === n.id));
     let right = DRUM_HEAD;
     if (n.dotted) right = Math.max(right, 11.5);
     if (n.len === 1 && !beamed) right = Math.max(right, 13);

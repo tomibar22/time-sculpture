@@ -79,6 +79,18 @@ describe('row spacing for the melody staff', () => {
     expect(on[i]!.right).toBeGreaterThan(12);
   });
 
+  it('a beat line does not break a beam inside a tile', () => {
+    // 6:1, 5 5 in eighths: the second 5 begins on the last pulse of beat 1 and runs into beat 2
+    let d = docFrom(makeMeter(4, 1, 6), [5, 5, '|']);
+    for (const x of d.items.filter((y) => y.kind === 'sound'))
+      d = setStrokes(d, x.id, [1, 1, 1, 1, 1]);
+    const notes = notesOf(d, 'all');
+    const on = drumOnsets(notes);
+    const i = notes.findIndex((n) => n.k === 5);
+    expect(notes[i]!.beat).not.toBe(notes[i + 1]!.beat);
+    expect(on[i]!.right).toBeLessThan(12);
+  });
+
   it('rows with the melody staff are spaced; the tiles follow the same map', () => {
     let d = writeMelody(doc0(), 0, 2, ['Eb4', 'G4', 'Bb4']).doc;
     d = setKey(d, 0, { fifths: -3 }).doc;

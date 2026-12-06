@@ -2,7 +2,7 @@
  * The notation layer's staff, under the band of every row that has notes (engine/notation.ts):
  * two lines (the high drum above, the low one below), a guide at every pulse (beats stronger, bar
  * lines red), and each stroke as a note whose head sits on its pulse's tick. Only eighths,
- * quarters and halves, dotted or not; eighths in one beat are beamed; stems are a normal length.
+ * quarters and halves, dotted or not; eighths in one tile are beamed; stems are a normal length.
  */
 import { barMap, notesOf } from '../engine';
 import type { Doc, ItemId, Note, StaffGuides } from '../engine';
@@ -155,8 +155,8 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
   );
   const stemX = (p: NoteSpot) => p.x + 4.4;
   const tops = new Map<NoteSpot, number>();
-  // beams: eighths back to back in one beat, one row and one tile (user request: every tile
-  // starts its own beam, so the tiles read in the notes too)
+  // beams: eighths back to back in one tile and one row, across beat lines too (user requests:
+  // every tile starts its own beam, so the tiles read in the notes; a beat line does not break it)
   const groups: NoteSpot[][] = [];
   spots.forEach((p, i) => {
     const q = spots[i - 1];
@@ -167,7 +167,6 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
       last.includes(q) &&
       p.note.len === 1 &&
       q.note.len === 1 &&
-      q.note.beat === p.note.beat &&
       q.note.id === p.note.id &&
       q.r === p.r &&
       q.note.k + 1 === p.note.k
