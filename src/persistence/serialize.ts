@@ -14,15 +14,7 @@ import {
   withRowSizes,
 } from '../engine';
 import type { Doc, Item, Meter } from '../engine';
-import {
-  hasForm,
-  isPitchName,
-  isPlainStrokes,
-  pitchesOf,
-  playOrder,
-  refitForm,
-  strokesOf,
-} from '../engine';
+import { hasForm, isPitchName, isPlainStrokes, playOrder, refitForm, strokesOf } from '../engine';
 import { SPACE_ID } from '../engine';
 
 /**
@@ -54,11 +46,6 @@ export interface FileGroup {
    * negative = the low drum. Absent = one stroke on the high drum.
    */
   strokes?: number[];
-  /**
-   * The pitched layer: per stroke (one list, or one per `strokes` entry), the pitches it sounds,
-   * spelled ("Eb4"; several = a chord; [] = unpitched). Absent = no pitches.
-   */
-  pitches?: string[][];
 }
 
 /** A sounding group in time, derived for other programs (ignored when reading). */
@@ -103,6 +90,13 @@ export interface SavedPiece {
   keys?: { atBeat: number; fifths: number; mode?: 'major' | 'minor' }[];
   /** Clefs of the pitched layer (optional): from `atBeat` on. */
   clefs?: { atBeat: number; clef: 'treble' | 'bass' }[];
+  /**
+   * The melody (optional): notes of one voice, [fromBeat, toBeat) with their pitches (spelled
+   * names, C4 = middle C; several = a chord), in time order, never overlapping.
+   */
+  melody?: { fromBeat: number; toBeat: number; pitches: string[] }[];
+  /** Where the melody's staff is shown (optional): [fromBeat, toBeat). */
+  melodyStaff?: { fromBeat: number; toBeat: number }[];
   /**
    * Metric modulations (optional): from local beat `atBeat`, a pulse of `from`:1 before equals a
    * pulse of `to`:1 after, and bars have `beatsPerBar` beats.
@@ -168,7 +162,6 @@ export function toSaved(
           ...(doc.strokes?.[x.id] && !isPlainStrokes(strokesOf(doc, x.id))
             ? { strokes: strokesOf(doc, x.id) }
             : {}),
-          ...(doc.pitches?.[x.id] ? { pitches: pitchesOf(doc, x.id) } : {}),
         };
   const piece: SavedPiece = {
     format: 'time-sculpture',
@@ -213,6 +206,18 @@ export function toSaved(
             ...(v.mode ? { mode: v.mode } : {}),
           })),
         }
+      : {}),
+    ...(doc.meter.melody?.length
+      ? {
+          melody: doc.meter.melody.map((v) => ({
+            fromBeat: v.a,
+            toBeat: v.b,
+            pitches: [...v.pitches],
+          })),
+        }
+      : {}),
+    ...(doc.meter.melodyStaves?.length
+      ? { melodyStaff: doc.meter.melodyStaves.map((v) => ({ fromBeat: v.a, toBeat: v.b })) }
       : {}),
     ...(doc.meter.clefs?.length
       ? { clefs: doc.meter.clefs.map((v) => ({ atBeat: v.at, clef: v.clef })) }
@@ -344,6 +349,20 @@ export function fromSaved(raw: unknown): Parsed {
             .filter((v) => Number.isFinite(v.at) && (v.clef === 'treble' || v.clef === 'bass')),
         }
       : {}),
+    ...(Array.isArray(p.melody)
+      ? {
+          melody: (p.melody as Record<string, unknown>[])
+            .map((v) => ({
+              a: Number(v?.fromBeat),
+              b: Number(v?.toBeat),
+              pitches: Array.isArray(v?.pitches)
+                ? (v.pitches as unknown[]).filter(isPitchName)
+                : [],
+            }))
+            .filter((v) => Number.isFinite(v.a) && Number.isFinite(v.b) && v.pitches.length),
+        }
+      : {}),
+    ...(Array.isArray(p.melodyStaff) ? { melodyStaves: readSpans(p.melodyStaff) } : {}),
     ...(Array.isArray(p.modulations) && p.modulations.length
       ? {
           sections: (p.modulations as Record<string, unknown>[]).map((m) => ({
@@ -368,7 +387,6 @@ export function fromSaved(raw: unknown): Parsed {
   const colors: Record<string, string> = {};
   const accents: Record<string, true> = {};
   const strokes: Record<string, number[]> = {};
-  const pitches: Record<string, string[][]> = {};
   const toItem = (g: unknown): Item => {
     const x = g as Partial<FileGroup> | null;
     const id = `g${next++}`;
@@ -386,15 +404,6 @@ export function fromSaved(raw: unknown): Parsed {
         !isPlainStrokes(st)
       )
         strokes[id] = st;
-    }
-    if (!x?.rest && Array.isArray(x?.pitches)) {
-      // one list per stroke, as many as it has; names checked one by one
-      const count = strokes[id]?.length ?? 1;
-      const list = Array.from({ length: count }, (_, i) => {
-        const c = (x.pitches as unknown[])[i];
-        return Array.isArray(c) ? c.filter(isPitchName) : [];
-      });
-      if (list.some((c) => c.length)) pitches[id] = list;
     }
     return group(id, Number(x?.pulses), x?.rest ? 'rest' : 'sound');
   };
@@ -429,14 +438,12 @@ export function fromSaved(raw: unknown): Parsed {
   const hasColors = Object.keys(colors).length > 0;
   const hasAccents = Object.keys(accents).length > 0;
   const hasStrokes = Object.keys(strokes).length > 0;
-  const hasPitches = Object.keys(pitches).length > 0;
-  return hasChords || hasColors || hasAccents || hasStrokes || hasPitches
+  return hasChords || hasColors || hasAccents || hasStrokes
     ? {
         ...parsed,
         doc: {
           ...parsed.doc,
           ...(hasStrokes ? { strokes } : {}),
-          ...(hasPitches ? { pitches } : {}),
           ...(hasChords ? { chords } : {}),
           ...(hasColors ? { colors } : {}),
           ...(hasAccents ? { accents } : {}),

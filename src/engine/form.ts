@@ -14,7 +14,18 @@
  */
 import { buildGrid, EPS, nearestPulse } from './grid';
 import { fail, report } from './report';
-import type { ClefChange, Doc, KeyChange, Meter, OpResult, RepeatEnd, Total, Volta } from './types';
+import { isPitchName } from './pitch';
+import type {
+  ClefChange,
+  Doc,
+  KeyChange,
+  MelodyNote,
+  Meter,
+  OpResult,
+  RepeatEnd,
+  Total,
+  Volta,
+} from './types';
 
 export const MIN_REPEAT = 2;
 export const MAX_REPEAT = 12;
@@ -38,6 +49,9 @@ export interface Form {
   /** Key signatures and clefs of the pitched layer: points in time, like start-repeat signs. */
   keys?: readonly KeyChange[];
   clefs?: readonly ClefChange[];
+  /** The melody's notes, and where its staff is shown: spans like the others. */
+  melody?: readonly MelodyNote[];
+  melodyStaves?: readonly Total[];
 }
 
 export const formOf = (m: Meter): Form => ({
@@ -52,6 +66,8 @@ export const formOf = (m: Meter): Form => ({
   barTied: m.barTied ?? [],
   keys: m.keys ?? [],
   clefs: m.clefs ?? [],
+  melody: m.melody ?? [],
+  melodyStaves: m.melodyStaves ?? [],
 });
 
 export const hasForm = (m: Meter) =>
@@ -78,7 +94,7 @@ export function toggleMute(doc: Doc, ka: number, kb: number): OpResult {
 }
 
 /** Stretches of the form that are kept disjoint and merged (mutes, staves, tied). */
-export type SpanKey = 'mutes' | 'staves' | 'tied' | 'barTied';
+export type SpanKey = 'mutes' | 'staves' | 'tied' | 'barTied' | 'melodyStaves';
 
 /** Is all of [a, b) (beats) inside one of these stretches? */
 export const spanCovers = (meter: Meter, key: SpanKey, a: number, b: number) =>
@@ -210,8 +226,12 @@ export function withForm(
     barTied: _bt,
     keys: _k,
     clefs: _c,
+    melody: _me,
+    melodyStaves: _ms,
     ...rest
   } = meter;
+  void _me;
+  void _ms;
   void _m;
   void _st;
   void _ti;
@@ -299,6 +319,30 @@ export function withForm(
   const staves = merged(form.staves);
   const tied = merged(form.tied);
   const barTied = merged(form.barTied);
+  const melodyStaves = merged(form.melodyStaves);
+
+  // the melody: notes snapped like spans; empty ones go; where two would overlap, the later one
+  // keeps its start and the earlier one ends there
+  const melody: MelodyNote[] = [];
+  const mappedNotes = (form.melody ?? [])
+    .map((v) => ({
+      ka: snap(mapSpan(v.a)),
+      kb: snap(Math.min(mapSpan(v.b), grid.NB)),
+      pitches: cleanPitches(v.pitches),
+    }))
+    .filter((v) => v.ka >= 0 && v.kb <= grid.TS && v.kb > v.ka && v.pitches.length)
+    .sort((x, y) => x.ka - y.ka);
+  const kept: { ka: number; kb: number; pitches: readonly string[] }[] = [];
+  for (const v of mappedNotes) {
+    const last = kept[kept.length - 1];
+    if (last && last.kb > v.ka) {
+      last.kb = v.ka;
+      if (last.kb <= last.ka) kept.pop();
+    }
+    kept.push({ ...v });
+  }
+  for (const v of kept)
+    melody.push({ a: grid.times[v.ka]!, b: grid.times[v.kb]!, pitches: v.pitches });
 
   // keys and clefs: points from 0 to before the end; at one time the later one wins; one that
   // changes nothing (the same as what holds there) is dropped
@@ -335,6 +379,8 @@ export function withForm(
     ...(barTied.length ? { barTied } : {}),
     ...(keys.length ? { keys } : {}),
     ...(clefs.length ? { clefs } : {}),
+    ...(melody.length ? { melody } : {}),
+    ...(melodyStaves.length ? { melodyStaves } : {}),
     ...(starts.length ? { repeatStarts: starts } : {}),
     ...(ends.length ? { repeatEnds: ends } : {}),
     ...(voltas.length ? { voltas } : {}),
@@ -606,7 +652,21 @@ export function formErrors(meter: Meter): string[] {
       errs.push(`bad key ${v.fifths}`);
   for (const v of meter.clefs ?? [])
     if (v.clef !== 'treble' && v.clef !== 'bass') errs.push(`bad clef ${String(v.clef)}`);
-  for (const key of ['mutes', 'staves', 'tied', 'barTied'] as const) {
+  prev = -1;
+  for (const v of meter.melody ?? []) {
+    if (
+      !(v.b > v.a + EPS) ||
+      v.a < prev - EPS ||
+      v.b > g.NB + EPS ||
+      !onPulse(v.a) ||
+      !onPulse(v.b) ||
+      !v.pitches.length ||
+      !v.pitches.every(isPitchName)
+    )
+      errs.push(`bad melody note ${v.a}–${v.b}`);
+    prev = v.b;
+  }
+  for (const key of ['mutes', 'staves', 'tied', 'barTied', 'melodyStaves'] as const) {
     prev = -1;
     for (const v of meter[key] ?? []) {
       if (
@@ -621,4 +681,11 @@ export function formErrors(meter: Meter): string[] {
     }
   }
   return errs;
+}
+
+/** A chord's names: readable, each once, low to high as written. */
+export function cleanPitches(list: readonly string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const p of list ?? []) if (isPitchName(p) && !out.includes(p)) out.push(p);
+  return out;
 }

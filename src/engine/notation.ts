@@ -162,8 +162,8 @@ export function cutStrokes(s: readonly number[], from: number, to: number): numb
  * keeps the first pulses, the new tail the rest), joined when groups were merged into it.
  */
 export function carryStrokes(prev: Doc, next: Doc): Doc {
-  const src = next.strokes ?? prev.strokes ?? {};
-  if (!Object.keys(src).length && !Object.keys(prev.pitches ?? {}).length) return next;
+  const src = next.strokes ?? prev.strokes;
+  if (!src || !Object.keys(src).length) return next;
   const before = new Map<ItemId, { n: number; i: number; sound: boolean }>();
   prev.items.forEach((x, i) => before.set(x.id, { n: x.n, i, sound: x.kind === 'sound' }));
   const now = new Set(next.items.map((x) => x.id));
@@ -203,13 +203,12 @@ export function carryStrokes(prev: Doc, next: Doc): Doc {
     // longer: were the groups after it merged into it?
     const parts: number[][] = [base ? [...base] : [old.n]];
     let acc = old.n;
-    // sung notes (the pitched layer) keep their strokes too, so a merge never loses a note
-    let any = !!base || !!prev.pitches?.[x.id];
+    let any = !!base;
     for (let j = old.i + 1; acc < x.n && j < prev.items.length; j++) {
       const y = prev.items[j]!;
       if (now.has(y.id) || y.kind !== 'sound') break;
       const s = own(y.id, y.n);
-      any ||= !!s || !!prev.pitches?.[y.id];
+      any ||= !!s;
       parts.push(s ? [...s] : [y.n]);
       acc += y.n;
     }
@@ -217,7 +216,6 @@ export function carryStrokes(prev: Doc, next: Doc): Doc {
     if (base) put(x.id, fitStrokes(base, x.n));
   });
   const prevOut = next.strokes;
-  if (!prevOut && !Object.keys(out).length) return next;
   if (
     prevOut &&
     Object.keys(prevOut).length === Object.keys(out).length &&

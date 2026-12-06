@@ -182,9 +182,6 @@ export function sliceRange(doc: Doc, a: number, b: number): GroupSpec[] {
     const own = kind === 'sound' && !isSpace(g.item) ? doc.strokes?.[g.item.id] : undefined;
     // a group cut at the end of the range keeps the strokes of its head
     const strokes = own ? cutStrokes(own, 0, e - s) : undefined;
-    // and the pitches of the strokes it keeps
-    const sung = kind === 'sound' && !isSpace(g.item) ? doc.pitches?.[g.item.id] : undefined;
-    const pitches = sung ? sung.slice(0, strokes ? strokes.length : 1) : undefined;
     if (kind === 'rest' && last?.kind === 'rest') out[out.length - 1] = { n: last.n + e - s, kind };
     else
       out.push({
@@ -192,7 +189,6 @@ export function sliceRange(doc: Doc, a: number, b: number): GroupSpec[] {
         kind,
         ...(chord ? { chord } : {}),
         ...(strokes && !isPlainStrokes(strokes) ? { strokes } : {}),
-        ...(pitches && pitches.some((c) => c.length) ? { pitches } : {}),
       });
   }
   return out;

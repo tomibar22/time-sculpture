@@ -1,207 +1,178 @@
 /**
- * The pitched notation layer in the document (groundwork; docs/pitch-layer.md): which pitches each
- * stroke sounds (`doc.pitches`), the key signatures and clefs from a time on (`meter.keys`,
- * `meter.clefs`), and how pitches follow their strokes through every edit (`carryPitches`).
+ * The melody: the pitched notation layer in the document (docs/pitch-layer.md). A voice of its
+ * own, like a second instrument in a score: notes in time (`meter.melody`, each [a, b) in beats
+ * with its pitches; a chord is one note), independent of the tiles, with key signatures and clefs
+ * from a time on (`meter.keys`, `meter.clefs`). All of it rides in `Form`, so every meter op
+ * (subdivision, bars added or removed, modulations) snaps, moves or cuts it.
  *
- * - A group's pitches are a list per stroke (`strokesOf`), each a list of spelled names (a chord
- *   when there are several; none = an unpitched stroke, the drum). A group with no pitches at all
- *   is not stored.
- * - The pitches are a reading of the tile, like its strokes: Fill, Land, Vary and every op still
- *   see one tile of n.
+ * Writing is like the tiles: a note of n pulses at the caret; what it covers is replaced, a note
+ * cut at its start keeps its head, one that would lose its onset goes (that time is rest).
  */
 import { buildGrid, EPS, nearestPulse } from './grid';
-import { formOf, withForm } from './form';
+import { cleanPitches, formOf, spanAt, withForm } from './form';
 import { barMap } from './sections';
-import { strokesOf } from './notation';
-import { accidentalsShown, isPitchName, parsePitch } from './pitch';
+import { isDotted, valuesFor } from './notation';
+import {
+  accidentalsShown,
+  formatPitch,
+  MAX_OCTAVE,
+  MIN_OCTAVE,
+  parsePitch,
+  transpose,
+  transposeInKey,
+} from './pitch';
 import type { Clef, Heard, Key, Pitch, PitchName } from './pitch';
-import type { Doc, ItemId, Meter, OpResult } from './types';
+import type { Doc, MelodyNote, Meter, OpResult } from './types';
 import { fail, report } from './report';
 
-type Chord = readonly PitchName[];
-
-const sameList = (a: readonly Chord[], b: readonly Chord[]) =>
-  a.length === b.length &&
-  a.every((c, i) => c.length === b[i]!.length && c.every((p, j) => p === b[i]![j]));
-
-const cleanChord = (c: readonly unknown[]): PitchName[] => {
-  const out: PitchName[] = [];
-  for (const p of c) if (isPitchName(p) && !out.includes(p)) out.push(p);
-  return out;
-};
-
-/** Does any stroke of this list sound a pitch? */
-const anyPitch = (list: readonly Chord[]) => list.some((c) => c.length > 0);
-
-/** A group's pitches, one list per stroke (empty lists for unpitched strokes). */
-export function pitchesOf(doc: Doc, id: ItemId): PitchName[][] {
-  const n = strokesOf(doc, id).length;
-  const own = doc.pitches?.[id] ?? [];
-  return Array.from({ length: n }, (_, i) => [...(own[i] ?? [])]);
+/** A melody note with its pulses. */
+export interface PulseNote {
+  ka: number;
+  kb: number;
+  pitches: readonly PitchName[];
+  /** Its index in `meter.melody`. */
+  i: number;
 }
 
-/** Has this group any pitch? */
-export const hasPitches = (doc: Doc, id: ItemId) => anyPitch(doc.pitches?.[id] ?? []);
-
-/** The document with these pitches for a group (one list per stroke; extra lists are dropped). */
-export function setPitches(doc: Doc, id: ItemId, list: readonly (readonly unknown[])[]): Doc {
-  const n = strokesOf(doc, id).length;
-  if (!n) return doc;
-  const next = Array.from({ length: n }, (_, i) => cleanChord(list[i] ?? []));
-  if (sameList(next, pitchesOf(doc, id))) return doc;
-  const pitches: Record<ItemId, readonly Chord[]> = { ...(doc.pitches ?? {}) };
-  if (anyPitch(next)) pitches[id] = next;
-  else delete pitches[id];
-  return { ...doc, pitches };
+/** The melody in pulses. */
+export function melodyOf(meter: Meter): PulseNote[] {
+  const g = buildGrid(meter);
+  return (meter.melody ?? []).map((v, i) => ({
+    ka: nearestPulse(g, v.a),
+    kb: nearestPulse(g, v.b),
+    pitches: v.pitches,
+    i,
+  }));
 }
 
-/** One stroke's pitches set (the rest of the group kept). */
-export function setStrokePitches(
+/** The note sounding at pulse k (its onset at or before k, its end after), or null. */
+export function noteAtPulse(meter: Meter, k: number): PulseNote | null {
+  return melodyOf(meter).find((n) => n.ka <= k && n.kb > k) ?? null;
+}
+
+/** The note that ends at pulse k (just written before a caret there), or null. */
+export function noteEndingAt(meter: Meter, k: number): PulseNote | null {
+  return melodyOf(meter).find((n) => n.kb === k) ?? null;
+}
+
+/** The melody with these notes (pulses), through `withForm` so it is clean. */
+function withNotes(
   doc: Doc,
-  id: ItemId,
-  stroke: number,
-  chord: readonly unknown[],
+  notes: readonly { ka: number; kb: number; pitches: readonly string[] }[],
 ): Doc {
-  const list = pitchesOf(doc, id);
-  if (stroke < 0 || stroke >= list.length) return doc;
-  list[stroke] = cleanChord(chord);
-  return setPitches(doc, id, list);
+  const g = buildGrid(doc.meter);
+  const melody: MelodyNote[] = notes.map((n) => ({
+    a: g.times[n.ka]!,
+    b: g.times[n.kb]!,
+    pitches: n.pitches,
+  }));
+  const meter = withForm(doc.meter, { ...formOf(doc.meter), melody });
+  return { ...doc, meter };
 }
 
-/** The groups' pitches copied onto new ids (Duplicate): `pairs` = [from, to]. */
-export function copyPitches(doc: Doc, pairs: readonly (readonly [ItemId, ItemId])[]): Doc {
-  const add: Record<ItemId, readonly Chord[]> = {};
-  for (const [from, to] of pairs) {
-    const p = doc.pitches?.[from];
-    if (p) add[to] = p;
-  }
-  return Object.keys(add).length ? { ...doc, pitches: { ...(doc.pitches ?? {}), ...add } } : doc;
-}
+const changed = (doc: Doc, next: Doc): OpResult =>
+  JSON.stringify(next.meter.melody ?? []) === JSON.stringify(doc.meter.melody ?? [])
+    ? { doc, report: fail('no-change') }
+    : { doc: next, report: report() };
 
-/** Where each stroke of a list begins, in pulses from the group's start. */
-const onsets = (strokes: readonly number[]) => {
-  const out: number[] = [];
-  let a = 0;
-  for (const v of strokes) {
-    out.push(a);
-    a += Math.abs(v);
+/** The notes left when [ka, kb) is cleared: a note cut at ka keeps its head, the rest go. */
+function cleared(meter: Meter, ka: number, kb: number) {
+  const out: { ka: number; kb: number; pitches: readonly string[] }[] = [];
+  for (const n of melodyOf(meter)) {
+    if (n.kb <= ka || n.ka >= kb) out.push(n);
+    else if (n.ka < ka) out.push({ ...n, kb: ka });
   }
   return out;
-};
+}
 
-/** The pitch list for new strokes, each taking the pitches of the old stroke sounding at its onset. */
-function byOnset(
-  oldStrokes: readonly number[],
-  oldPitches: readonly Chord[],
-  newStrokes: readonly number[],
-  offset = 0,
-): Chord[] {
-  const oo = onsets(oldStrokes);
-  return onsets(newStrokes).map((a) => {
-    const t = a + offset;
-    let j = 0;
-    while (j + 1 < oo.length && oo[j + 1]! <= t) j++;
-    return oldPitches[j] ?? [];
-  });
+/** Write a note of pulses [ka, kb) with these pitches over whatever was there. */
+export function writeMelody(
+  doc: Doc,
+  ka: number,
+  kb: number,
+  pitches: readonly string[],
+): OpResult {
+  const g = buildGrid(doc.meter);
+  const clean = sortPitches(cleanPitches(pitches));
+  if (!Number.isInteger(ka) || !Number.isInteger(kb) || ka < 0 || kb > g.TS || kb <= ka)
+    return { doc, report: fail('out-of-range') };
+  if (!clean.length) return { doc, report: fail('nothing-selected') };
+  const notes = [...cleared(doc.meter, ka, kb), { ka, kb, pitches: clean }].sort(
+    (x, y) => x.ka - y.ka,
+  );
+  return changed(doc, withNotes(doc, notes));
+}
+
+/** Clear [ka, kb) of the melody (it becomes rest). */
+export function eraseMelody(doc: Doc, ka: number, kb: number): OpResult {
+  const g = buildGrid(doc.meter);
+  if (ka < 0 || kb > g.TS || kb <= ka) return { doc, report: fail('out-of-range') };
+  return changed(doc, withNotes(doc, cleared(doc.meter, ka, kb)));
+}
+
+/** Add a pitch to the note at pulse k (a chord), or take it away when it is there already. */
+export function togglePitchAt(doc: Doc, k: number, pitch: string): OpResult {
+  const n = noteAtPulse(doc.meter, k);
+  const p = parsePitch(pitch);
+  if (!n || !p) return { doc, report: fail('nothing-selected') };
+  const name = formatPitch(p);
+  const has = n.pitches.includes(name);
+  if (has && n.pitches.length === 1) return { doc, report: fail('no-change') };
+  const pitches = has ? n.pitches.filter((x) => x !== name) : sortPitches([...n.pitches, name]);
+  const notes = melodyOf(doc.meter).map((m) => (m.i === n.i ? { ...m, pitches } : m));
+  return changed(doc, withNotes(doc, notes));
+}
+
+/** Low to high (by sound, then by name). */
+export function sortPitches(list: readonly string[]): string[] {
+  const midi = (s: string) => {
+    const p = parsePitch(s);
+    return p ? 12 * (p.octave + 1) + [0, 2, 4, 5, 7, 9, 11][p.step]! + p.alter : 0;
+  };
+  return [...list].sort((a, b) => midi(a) - midi(b) || a.localeCompare(b));
+}
+
+/** How a pitch moves: steps in the key, semitones, or octaves. */
+export type PitchMove = { by: 'step' | 'semitone' | 'octave'; n: number };
+
+/** One pitch moved (in the key at its time for steps), or null when it would leave the range. */
+export function movePitch(p: Pitch, move: PitchMove, fifths: number): Pitch | null {
+  const q =
+    move.by === 'step'
+      ? transposeInKey(p, move.n, fifths)
+      : move.by === 'octave'
+        ? { ...p, octave: p.octave + move.n }
+        : transpose(p, move.n, fifths);
+  return q.octave < MIN_OCTAVE || q.octave > MAX_OCTAVE ? null : q;
 }
 
 /**
- * Pitches follow their strokes (the store's commit, after `carryStrokes`): a group whose strokes
- * are unchanged keeps them; strokes made anew (a resize, a new way to play it) take the pitches
- * of the old stroke sounding where they begin, so a stroke split in two keeps its pitch on both;
- * a split shares them out by time; a merge joins them; new groups keep pitches given with them
- * (a copy, a paste); a removed group takes them along.
+ * Move the pitches of the notes that begin in [ka, kb) (or the one note sounding at ka when the
+ * stretch is empty): steps in the key there, semitones (spelled for the key), or octaves.
  */
-export function carryPitches(prev: Doc, next: Doc): Doc {
-  const src = next.pitches ?? prev.pitches;
-  if (!src || !Object.keys(src).length) return next;
-  const before = new Map<ItemId, { n: number; i: number; sound: boolean }>();
-  prev.items.forEach((x, i) => before.set(x.id, { n: x.n, i, sound: x.kind === 'sound' }));
-  const now = new Set(next.items.map((x) => x.id));
-  const out: Record<ItemId, readonly Chord[]> = {};
-  const put = (id: ItemId, list: readonly Chord[]) => {
-    const n = strokesOf(next, id).length;
-    const fitted = Array.from({ length: n }, (_, i) => list[i] ?? []);
-    if (anyPitch(fitted)) out[id] = fitted;
-  };
-  next.items.forEach((x, i) => {
-    if (x.kind !== 'sound') return;
-    const old = before.get(x.id);
-    const newStrokes = strokesOf(next, x.id);
-    if (!old) {
-      const given = next.pitches?.[x.id];
-      if (!out[x.id] && given) put(x.id, given);
-      return;
-    }
-    if (!old.sound) return;
-    const mine = src[x.id];
-    if (!mine) {
-      // longer: groups after it merged into it bring their pitches
-      if (x.n > old.n) mergeInto(x.id, old, newStrokes);
-      return;
-    }
-    const oldStrokes = strokesOf(prev, x.id);
-    if (x.n === old.n) {
-      put(x.id, sameStrokes(oldStrokes, newStrokes) ? mine : byOnset(oldStrokes, mine, newStrokes));
-      return;
-    }
-    if (x.n < old.n) {
-      const tail = next.items[i + 1];
-      if (tail && tail.kind === 'sound' && !before.has(tail.id) && x.n + tail.n === old.n) {
-        // a split: by time, the head's strokes and the tail's
-        put(x.id, byOnset(oldStrokes, mine, newStrokes));
-        put(tail.id, byOnset(oldStrokes, mine, strokesOf(next, tail.id), x.n));
-        return;
-      }
-      put(x.id, byIndex(mine, newStrokes.length));
-      return;
-    }
-    if (!mergeInto(x.id, old, newStrokes, mine)) put(x.id, byIndex(mine, newStrokes.length));
+export function moveMelody(doc: Doc, ka: number, kb: number, move: PitchMove): OpResult {
+  const g = buildGrid(doc.meter);
+  const notes = melodyOf(doc.meter);
+  const at = noteAtPulse(doc.meter, ka);
+  const pick = (n: PulseNote) => (kb > ka ? n.ka >= ka && n.ka < kb : at?.i === n.i);
+  let moved = false;
+  let refused = false;
+  const out = notes.map((n) => {
+    if (!pick(n)) return n;
+    const fifths = keyAt(doc.meter, g.times[n.ka]!).fifths;
+    const pitches = n.pitches.map((s) => {
+      const p = parsePitch(s);
+      const q = p && movePitch(p, move, fifths);
+      if (!q) refused = true;
+      return q ? formatPitch(q) : s;
+    });
+    moved = true;
+    return { ...n, pitches: sortPitches(pitches) };
   });
-
-  function mergeInto(
-    id: ItemId,
-    old: { n: number; i: number },
-    newStrokes: readonly number[],
-    mine?: readonly Chord[],
-  ): boolean {
-    const parts: Chord[] = [...(mine ?? pitchesOf(prev, id))];
-    let acc = old.n;
-    let any = !!mine;
-    for (
-      let j = old.i + 1;
-      acc < (next.items.find((y) => y.id === id)?.n ?? 0) && j < prev.items.length;
-      j++
-    ) {
-      const y = prev.items[j]!;
-      if (now.has(y.id) || y.kind !== 'sound') break;
-      const p = pitchesOf(prev, y.id);
-      any ||= anyPitch(p);
-      parts.push(...p);
-      acc += y.n;
-    }
-    const target = next.items.find((y) => y.id === id)?.n ?? 0;
-    if (acc !== target || !any || parts.length !== newStrokes.length) return false;
-    put(id, parts);
-    return true;
-  }
-
-  const prevOut = next.pitches;
-  if (
-    prevOut &&
-    Object.keys(prevOut).length === Object.keys(out).length &&
-    Object.entries(out).every(([k, v]) => !!prevOut[k] && sameList(prevOut[k]!, v))
-  )
-    return next;
-  return { ...next, pitches: out };
+  if (!moved) return { doc, report: fail('nothing-selected') };
+  if (refused) return { doc, report: fail('out-of-range') };
+  return changed(doc, withNotes(doc, out));
 }
-
-const sameStrokes = (a: readonly number[], b: readonly number[]) =>
-  a.length === b.length && a.every((v, i) => Math.abs(v) === Math.abs(b[i]!));
-
-/** A resized group (its last stroke fitted, or every stroke scaled): pitches kept by place. */
-const byIndex = (list: readonly Chord[], n: number): Chord[] =>
-  Array.from({ length: n }, (_, i) => list[i] ?? []);
 
 /* ------------------------------------------------------------------ keys and clefs */
 
@@ -254,75 +225,137 @@ export function setClef(doc: Doc, k: number, clef: Clef | null): OpResult {
   return { doc: { ...doc, meter }, report: report() };
 }
 
-/* ------------------------------------------------------------------ the pitched notes */
+/* ------------------------------------------------------------------ the notes as written */
 
-/** One pitched stroke as the staff and the player will read it. */
-export interface PitchedStroke {
-  id: ItemId;
-  stroke: number;
-  /** Its first pulse and its length in pulses. */
+/** A note value on the staff: a piece of a melody note (tied to the next), or a rest. */
+export interface StaffNote {
+  /** First pulse and length in pulses (= eighths, as in the drum layer). */
   k: number;
   len: number;
+  dotted: boolean;
+  rest: boolean;
+  /** The pitches (none for a rest), low to high. */
   pitches: Pitch[];
-  /** The accidental each pitch shows (alter, 0 = natural), or null: the bar's rule applied. */
+  /** The sign each pitch shows (alter, 0 = natural) or null. */
   shown: (number | null)[];
+  /** Tied to the next piece of the same note. */
+  tie: boolean;
+  /** The first piece of its note (where it is struck). */
+  head: boolean;
+  /** Index of its melody note (-1 for a rest). */
+  note: number;
+  /** The beat it begins in (beams stay inside a beat). */
+  beat: number;
   key: Key;
   clef: Clef;
   bar: number;
 }
 
 /**
- * Every pitched stroke in time order, with the accidentals the usual rule gives them (an
- * accidental lasts to the bar line; the key from its change on). The groundwork the staff, the
- * player and the exports will share.
+ * The melody as written: every note cut into values (eighth, quarter, half, dotted or not; a pulse
+ * is an eighth, as in the drum layer), tied at the beat lines where `tied` says, at the bar lines
+ * where `barTied` says, else one note; the time between notes as rests (cut at beats, never
+ * tied). Accidentals by the usual rule (to the bar line; a tied note shows none). Cached.
  */
-export function pitchedStrokes(doc: Doc): PitchedStroke[] {
-  if (!doc.pitches || !Object.keys(doc.pitches).length) return [];
-  const g = buildGrid(doc.meter);
-  const bm = barMap(doc.meter);
-  const barAt = (k: number) => {
-    const t = g.times[k]!;
-    const b = Math.min(bm.NB - 1, Math.floor(t + EPS));
-    return bm.barOf[b] ?? 0;
+export function staffNotes(doc: Doc): StaffNote[] {
+  const hit = staffCache.get(doc.meter);
+  if (hit) return hit;
+  const meter = doc.meter;
+  const g = buildGrid(meter);
+  const bm = barMap(meter);
+  const beatOf = (k: number) => {
+    let lo = 0;
+    let hi = g.NB - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (g.pre[mid]! <= k) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
   };
-  const out: PitchedStroke[] = [];
-  let a = 0;
-  for (const x of doc.items) {
-    const at = a;
-    a += x.n;
-    if (x.kind !== 'sound' || !doc.pitches[x.id]) continue;
-    const strokes = strokesOf(doc, x.id);
-    const list = pitchesOf(doc, x.id);
-    let k = at;
-    strokes.forEach((v, j) => {
-      const len = Math.abs(v);
-      const ps = (list[j] ?? []).map((n) => parsePitch(n)).filter((p): p is Pitch => !!p);
-      if (ps.length) {
-        const t = g.times[k]!;
-        out.push({
-          id: x.id,
-          stroke: j,
-          k,
-          len,
-          pitches: ps,
-          shown: [],
-          key: keyAt(doc.meter, t),
-          clef: clefAt(doc.meter, t),
-          bar: barAt(k),
-        });
+  const barAt = (k: number) => bm.barOf[Math.min(bm.NB - 1, beatOf(k))] ?? 0;
+  const out: StaffNote[] = [];
+  const piece = (
+    k: number,
+    len: number,
+    rest: boolean,
+    pitches: Pitch[],
+    note: number,
+    head: boolean,
+  ): StaffNote => {
+    const t = g.times[k]!;
+    return {
+      k,
+      len,
+      dotted: isDotted(len),
+      rest,
+      pitches,
+      shown: [],
+      tie: false,
+      head,
+      note,
+      beat: beatOf(k),
+      key: keyAt(meter, t),
+      clef: clefAt(meter, t),
+      bar: barAt(k),
+    };
+  };
+  const rests = (k0: number, k1: number) => {
+    // rests: cut at beat lines (and so at bar lines), each beat's part as few values as it takes
+    let k = k0;
+    while (k < k1) {
+      const b = beatOf(k);
+      const end = Math.min(k1, g.pre[b + 1] ?? k1);
+      let a = k;
+      for (const v of valuesFor(end - k)) {
+        out.push(piece(a, v, true, [], -1, true));
+        a += v;
       }
-      k += len;
-    });
+      k = end;
+    }
+  };
+  let last = 0;
+  for (const n of melodyOf(meter)) {
+    if (n.ka > last) rests(last, n.ka);
+    const t0 = g.times[n.ka]!;
+    const cuts = [n.ka];
+    if (spanAt(meter, 'tied', t0)) {
+      for (let b = beatOf(n.ka) + 1; b < g.NB && g.pre[b]! < n.kb; b++) cuts.push(g.pre[b]!);
+    } else if (spanAt(meter, 'barTied', t0)) {
+      for (const b of bm.barStarts) if (g.pre[b]! > n.ka && g.pre[b]! < n.kb) cuts.push(g.pre[b]!);
+    }
+    cuts.push(n.kb);
+    const pitches = n.pitches.map((s) => parsePitch(s)).filter((p): p is Pitch => !!p);
+    const mine: StaffNote[] = [];
+    for (let c = 0; c + 1 < cuts.length; c++) {
+      let k = cuts[c]!;
+      for (const v of valuesFor(cuts[c + 1]! - cuts[c]!)) {
+        mine.push(piece(k, v, false, pitches, n.i, k === n.ka));
+        k += v;
+      }
+    }
+    mine.forEach((m, i) => (m.tie = i < mine.length - 1));
+    out.push(...mine);
+    last = n.kb;
   }
+  if (last < g.TS) rests(last, g.TS);
+  // accidentals
   const heard: Heard[] = [];
-  out.forEach((s) =>
-    s.pitches.forEach((p) => heard.push({ pitch: p, bar: s.bar, fifths: s.key.fifths, at: s.k })),
-  );
+  const owners: StaffNote[] = [];
+  for (const s of out) {
+    if (s.rest) continue;
+    for (const p of s.pitches) {
+      heard.push({ pitch: p, bar: s.bar, fifths: s.key.fifths, at: s.k, tied: !s.head });
+      owners.push(s);
+    }
+  }
   const signs = accidentalsShown(heard);
-  let i = 0;
-  for (const s of out) s.shown = s.pitches.map(() => signs[i++] ?? null);
+  signs.forEach((v, i) => owners[i]!.shown.push(v));
+  staffCache.set(meter, out);
   return out;
 }
+
+const staffCache = new WeakMap<Meter, StaffNote[]>();
 
 /** The pulse nearest time t (helper for callers that hold beats). */
 export const pulseAt = (meter: Meter, t: number) => nearestPulse(buildGrid(meter), t);

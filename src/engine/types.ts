@@ -30,6 +30,17 @@ export interface KeyChange {
   mode?: 'major' | 'minor';
 }
 
+/**
+ * A note of the melody (the pitched layer: its own voice, like a second instrument, independent
+ * of the tiles): it sounds over [a, b) (beats, on pulses) and holds the pitches given (spelled
+ * names, "Eb4"; several = a chord).
+ */
+export interface MelodyNote {
+  a: number;
+  b: number;
+  pitches: readonly string[];
+}
+
 /** A clef from a time on (beats). */
 export interface ClefChange {
   at: number;
@@ -112,6 +123,14 @@ export interface Meter {
   readonly keys?: readonly KeyChange[];
   /** Clefs of the pitched layer, the same way (absent = treble from the start). */
   readonly clefs?: readonly ClefChange[];
+  /**
+   * The melody (docs/pitch-layer.md): notes of one voice in time, ascending and never
+   * overlapping (a chord is one note with several pitches); the time between them is rest. It
+   * rides in `Form`, so every meter op snaps, moves or cuts it like the other spans.
+   */
+  readonly melody?: readonly MelodyNote[];
+  /** Where the melody's five-line staff is shown: stretches like `staves`. */
+  readonly melodyStaves?: readonly Total[];
   /**
    * The main section's bars when they are not all alike: a pattern of bar sizes in beats that
    * goes round ("5 5 4"). Absent = every bar has `beatsPerCycle` beats. With a pattern the piece
@@ -196,12 +215,6 @@ export interface Doc {
    * merge).
    */
   readonly strokes?: Readonly<Record<ItemId, readonly number[]>>;
-  /**
-   * The pitched notation layer (docs/pitch-layer.md): per sounding group, per stroke, the pitches
-   * it sounds (spelled names, "Eb4"; several = a chord; none = unpitched, the drum). Parallel to
-   * `strokesOf`, carried with the strokes by the store's commit (`carryPitches`).
-   */
-  readonly pitches?: Readonly<Record<ItemId, readonly (readonly string[])[]>>;
 }
 
 export type FailReason =
