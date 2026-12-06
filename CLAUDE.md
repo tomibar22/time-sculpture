@@ -1390,12 +1390,16 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   spelling, `staffStep`, `pitchOfStep`, keys, `accidentalsShown`. engine/pitched.ts:
   `writeMelody` (overwrites like a fill), `eraseMelody`, `moveMelody` / `movePitch` (step in the
   key, semitone = the key's note else ♯ up ♭ down, octave), `staffNotes` (cached per meter: notes
-  **always tied over bar lines**, at beats in `tied` stretches; rests at beats; accidentals),
+  **always tied over bar lines**, at beats in `tied` stretches; rests at beats; accidentals;
+  **real values**: `vt` −2 whole … 3 thirty-second, a beat = a quarter, `tuplet` 3/5/6/7 inside
+  such beats, whole beats joined; the drum staff keeps "a pulse is an eighth"),
   `melodyText` (the `data-testid="melody"` sr-only line in Status).
 - **Drawn** (score/melody.ts) with Bravura (assets/bravura-subset.woff2, SMuFL, OFL; loaded by
   score/musicFont.ts, redraw via `DrawState.onFont`; the PDF awaits it): clef + key at the start
   of every row with the staff, key / clef changes, heads on ticks, stems, beams in a beat, flags,
-  dots, ledgers, accidental columns, seconds, ties, rests, whole-bar rests, bar lines. `MEL_H`
+  dots, ledgers, accidental columns, seconds, ties, rests, whole-bar rests, bar lines;
+  sixteenth / thirty-second beams (`joined` in spacing.ts, stubs) and flags, tuplet numbers
+  (a bracket unless one beam holds the beat). `MEL_H`
   112 under the drum staff (`g.mel[r]`, `melY`, zone `'melody'`).
 - **Rows with the staff are spaced** (score/spacing.ts `warpRow`): knots per pulse (`row.kt`,
   `row.kx`, `row.kl` = where the room before a knot begins); room for clef/key, changes, bar
@@ -1415,6 +1419,9 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   pulse where its staff is shown, with the drums. Not on the stage.
 - File: `melody` `{fromBeat, toBeat, pitches}`, `melodyStaff`, `keys`, `clefs` (also in share
   links and backups). e2e `melody.spec.ts`.
+- **Writing on**: ⇧ + two digits (and the pad's 10+) write long notes; a note past the end
+  appends bars (one undo step). ↑ ↓ move the notes of any selection (tiles too); W keeps the
+  selection. Keep-in-view shows the caret's staff while writing (phones). Review: docs/UX-melody.md.
 - **Exports**: MusicXML adds a part "Melody" (P2, listed above "Rhythm" P1) only when there is a
   melody: real pitches, `<chord/>`, keys / clefs at the start and wherever they change (inside a
   bar too, `changesIn`), ties, the rhythm's tuplets, `<accidental>` as shown; tempo / rehearsal

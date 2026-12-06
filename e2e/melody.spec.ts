@@ -91,3 +91,27 @@ test('a tap on the staff picks the pitch by where it falls', async ({ page }) =>
   await tap(page, { x: s2.x + s2.w / 2, y: s2.y + 4 + 103 + 56 - 8 });
   await expect(page.locator('.pitch-now')).toHaveText(/D5/);
 });
+
+test('long notes, writing on past the end, transposing a selection of tiles', async ({ page }) => {
+  await score(page);
+  await page.getByTestId('score').focus();
+  await page.keyboard.press('End');
+  await page.keyboard.press('KeyW');
+  await expect(page.getByRole('group', { name: 'Pitch pad' })).toBeVisible();
+  // ⇧1 6: a note of sixteen pulses, past the end: the piece grows by a bar
+  await page.keyboard.press('g');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('Digit1');
+  await page.keyboard.press('Digit6');
+  await page.keyboard.up('Shift');
+  await expect(melody(page)).toHaveText('Melody: (32) G4:16');
+  // a note at the top; select every tile, W keeps the selection, ↑ moves the notes under it
+  await page.keyboard.press('Home');
+  await page.keyboard.press('2');
+  await expect(melody(page)).toHaveText('Melody: G4:2 (30) G4:16');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('KeyW');
+  await page.keyboard.press('ArrowUp');
+  await expect(melody(page)).toHaveText('Melody: A4:2 (30) G4:16');
+});

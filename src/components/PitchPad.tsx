@@ -32,6 +32,7 @@ export function PitchPad() {
     opts: { on?: boolean; cls?: string; testid?: string } = {},
   ) => (
     <button
+      key={label}
       type="button"
       className={`pkey${opts.cls ? ` ${opts.cls}` : ''}${opts.on ? ' on' : ''}`}
       title={title}

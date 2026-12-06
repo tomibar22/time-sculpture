@@ -470,8 +470,12 @@ export function Score() {
       const r0 = rowOf(g, t(span.a));
       const r1 = Math.max(r0, rowOf(g, t(Math.max(span.a, span.b - 1))));
       const box = cv.getBoundingClientRect();
-      const top = box.top + rowTop(g, r0) - 8;
-      const bottom = box.top + rowTop(g, r1) + L.numH + L.gap1 + L.tileH + 8; // the tiles
+      // writing the melody: its staff is what must be seen (on a phone, before the tiles)
+      const sung = s.melodyInput && g.mel[r1]! > 0;
+      const top = box.top + (sung && r0 === r1 ? melY(g, r0) - 3 * SP : rowTop(g, r0)) - 8;
+      const bottom = sung
+        ? box.top + melY(g, r1) + g.mel[r1]! + 4
+        : box.top + rowTop(g, r1) + L.numH + L.gap1 + L.tileH + 8; // the tiles
       const dock = document.querySelector<HTMLElement>('.dock');
       const limit = window.innerHeight - (dock?.offsetHeight ?? 0) - 8;
       let dy = bottom > limit ? bottom - limit : 0;
@@ -486,7 +490,13 @@ export function Score() {
       raf = requestAnimationFrame(() => (raf = requestAnimationFrame(keepInView)));
     };
     const unsub = useUiStore.subscribe((s, p) => {
-      if (s.caret === p.caret && s.range === p.range && s.selection === p.selection) return;
+      if (
+        s.caret === p.caret &&
+        s.range === p.range &&
+        s.selection === p.selection &&
+        s.melodyInput === p.melodyInput
+      )
+        return;
       soon();
     });
     // the dock grows (a panel opens, the bar changes): keep what you work on above it

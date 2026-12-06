@@ -11,7 +11,6 @@
 import { buildGrid, EPS, nearestPulse } from './grid';
 import { cleanPitches, formOf, spanAt, withForm } from './form';
 import { barMap } from './sections';
-import { isDotted, valuesFor } from './notation';
 import {
   accidentalsShown,
   formatPitch,
@@ -247,10 +246,17 @@ export function setClef(doc: Doc, k: number, clef: Clef | null): OpResult {
 
 /** A note value on the staff: a piece of a melody note (tied to the next), or a rest. */
 export interface StaffNote {
-  /** First pulse and length in pulses (= eighths, as in the drum layer). */
+  /** First pulse and length in pulses. */
   k: number;
   len: number;
+  /**
+   * Its written value, as written music counts it (a beat is a quarter): −2 whole, −1 half,
+   * 0 quarter, 1 eighth, 2 sixteenth, 3 thirty-second.
+   */
+  vt: number;
   dotted: boolean;
+  /** Inside a tuplet beat (3, 5, 6 or 7 pulses to the beat): that number; else 0. */
+  tuplet: number;
   rest: boolean;
   /** The pitches (none for a rest), low to high. */
   pitches: Pitch[];
@@ -269,11 +275,35 @@ export interface StaffNote {
   bar: number;
 }
 
+/** How a beat of d pulses is written: the value of its pulse (`vt`), and its tuplet. */
+const BEAT_UNIT: Record<number, { vt: number; tuplet: number }> = {
+  1: { vt: 0, tuplet: 0 },
+  2: { vt: 1, tuplet: 0 },
+  3: { vt: 1, tuplet: 3 },
+  4: { vt: 2, tuplet: 0 },
+  5: { vt: 2, tuplet: 5 },
+  6: { vt: 2, tuplet: 6 },
+  7: { vt: 2, tuplet: 7 },
+  8: { vt: 3, tuplet: 0 },
+};
+/** Values inside a beat, in pulses: how many steps longer than the pulse, dotted. */
+const IN_BEAT: [number, number, boolean][] = [
+  [8, 3, false],
+  [6, 2, true],
+  [4, 2, false],
+  [3, 1, true],
+  [2, 1, false],
+  [1, 0, false],
+];
+
 /**
- * The melody as written: every note cut into values (eighth, quarter, half, dotted or not; a pulse
- * is an eighth, as in the drum layer), tied at the beat lines where `tied` says, at the bar lines
- * where `barTied` says, else one note; the time between notes as rests (cut at beats, never
- * tied). Accidentals by the usual rule (to the bar line; a tied note shows none). Cached.
+ * The melody as written, as written music counts it: a beat is a quarter, so a pulse is an
+ * eighth at 2:1, a sixteenth at 4:1, an eighth of a triplet at 3:1 (5, 6, 7: sixteenths of a
+ * tuplet), a thirty-second at 8:1. Inside a beat a note takes the fewest plain or dotted values;
+ * whole beats join (half, dotted half, whole); a note is tied over the beat lines it crosses
+ * part-way, over bar lines always, at every beat where `tied` says. The time between notes is
+ * rests, beat by beat. Accidentals by the usual rule (to the bar line; a tied note shows none).
+ * Cached.
  */
 export function staffNotes(doc: Doc): StaffNote[] {
   const hit = staffCache.get(doc.meter);
@@ -300,12 +330,13 @@ export function staffNotes(doc: Doc): StaffNote[] {
     pitches: Pitch[],
     note: number,
     head: boolean,
+    value: { vt: number; dotted: boolean; tuplet: number },
   ): StaffNote => {
     const t = g.times[k]!;
     return {
       k,
       len,
-      dotted: isDotted(len),
+      ...value,
       rest,
       pitches,
       shown: [],
@@ -318,19 +349,44 @@ export function staffNotes(doc: Doc): StaffNote[] {
       bar: barAt(k),
     };
   };
-  const rests = (k0: number, k1: number) => {
-    // rests: cut at beat lines (and so at bar lines), each beat's part as few values as it takes
+  /** [k0, k1) as values: beat by beat; whole beats join when `join` (a note's, not rests). */
+  const values = (k0: number, k1: number, join: boolean) => {
+    const out: { k: number; len: number; vt: number; dotted: boolean; tuplet: number }[] = [];
     let k = k0;
     while (k < k1) {
       const b = beatOf(k);
-      const end = Math.min(k1, g.pre[b + 1] ?? k1);
-      let a = k;
-      for (const v of valuesFor(end - k)) {
-        out.push(piece(a, v, true, [], -1, true));
-        a += v;
+      const s0 = g.pre[b]!;
+      const e0 = g.pre[b + 1] ?? g.TS;
+      if (k === s0 && e0 <= k1) {
+        // whole beats: a quarter, or joined into a half, a dotted half, a whole
+        let n = 1;
+        if (join) while (b + n < g.NB && g.pre[b + n + 1]! <= k1 && n < 4) n++;
+        out.push({
+          k,
+          len: g.pre[b + n]! - k,
+          vt: n === 4 ? -2 : n >= 2 ? -1 : 0,
+          dotted: n === 3,
+          tuplet: 0,
+        });
+        k = g.pre[b + n]!;
+        continue;
       }
-      k = end;
+      // part of a beat: the fewest plain or dotted values of its pulse
+      const d = e0 - s0;
+      const unit = BEAT_UNIT[d] ?? { vt: 2, tuplet: d };
+      const end = Math.min(k1, e0);
+      let left = end - k;
+      while (left > 0) {
+        const [n, steps, dotted] = IN_BEAT.find(([n]) => n <= left)!;
+        out.push({ k, len: n, vt: unit.vt - steps, dotted, tuplet: unit.tuplet });
+        k += n;
+        left -= n;
+      }
     }
+    return out;
+  };
+  const rests = (k0: number, k1: number) => {
+    for (const v of values(k0, k1, false)) out.push(piece(v.k, v.len, true, [], -1, true, v));
   };
   let last = 0;
   for (const n of melodyOf(meter)) {
@@ -347,13 +403,9 @@ export function staffNotes(doc: Doc): StaffNote[] {
     cuts.push(n.kb);
     const pitches = n.pitches.map((s) => parsePitch(s)).filter((p): p is Pitch => !!p);
     const mine: StaffNote[] = [];
-    for (let c = 0; c + 1 < cuts.length; c++) {
-      let k = cuts[c]!;
-      for (const v of valuesFor(cuts[c + 1]! - cuts[c]!)) {
-        mine.push(piece(k, v, false, pitches, n.i, k === n.ka));
-        k += v;
-      }
-    }
+    for (let c = 0; c + 1 < cuts.length; c++)
+      for (const v of values(cuts[c]!, cuts[c + 1]!, true))
+        mine.push(piece(v.k, v.len, false, pitches, n.i, v.k === n.ka, v));
     mine.forEach((m, i) => (m.tie = i < mine.length - 1));
     out.push(...mine);
     last = n.kb;

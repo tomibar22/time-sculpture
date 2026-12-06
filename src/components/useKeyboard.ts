@@ -1,5 +1,5 @@
 import { toggleOutline } from '../state/outline';
-import { toggleMelodyInput } from '../state/melody';
+import { toggleMelodyInput, writeNote } from '../state/melody';
 import { melodyKey } from './melodyKeys';
 import { toggleAccent } from '../state/accents';
 import { openNotes, toggleNotesOver, toggleNotesView } from '../state/notation';
@@ -90,7 +90,10 @@ export function useKeyboard() {
     const flushDigits = () => {
       const n = Number(shiftDigits);
       shiftDigits = '';
-      if (n > 0) typeSize(n, 'sound');
+      if (n <= 0) return;
+      // writing the melody: a note of that many pulses
+      if (useUiStore.getState().melodyInput) writeNote(n);
+      else typeSize(n, 'sound');
     };
 
     const onKey = (e: KeyboardEvent) => {

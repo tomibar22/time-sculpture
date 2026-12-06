@@ -306,9 +306,11 @@ export function Help() {
               the caret: a letter <b>A–G</b> gives the nearest such note in the key, <b>↑ ↓</b> a
               step in the key, <b>⇧↑ ⇧↓</b> a semitone, <b>⌘↑ ⌘↓</b> an octave; <b>−</b> <b>=</b>{' '}
               <b>0</b> flat, sharp, natural (before the letter too). A digit writes a note that many
-              pulses long and moves on. <b>Q</b> makes a chord (the next digit adds a note to the
-              same one), <b>,</b> a rest, <b>⌫</b> takes a note back, <b>⌥↑ ⌥↓</b> move the note
-              just written. <b>W</b> or <b>Esc</b> stops.
+              pulses long and moves on (⇧ and two digits for 10 or more; past the end a bar is
+              added). A beat is a quarter, so at 4:1 a pulse is a sixteenth, at 3:1 a triplet
+              eighth. <b>Q</b> makes a chord (the next digit adds a note to the same one), <b>,</b>{' '}
+              a rest, <b>⌫</b> takes a note back, <b>⌥↑ ⌥↓</b> move the note just written. <b>W</b>{' '}
+              or <b>Esc</b> stops.
             </p>
             <p>
               On a phone or an iPad the pitch pad sits over the number pad: letters, signs, a step
@@ -505,7 +507,8 @@ export function Help() {
               sheet; MusicXML for Dorico, Sibelius or MuseScore (the rhythm as notes on one pitch,
               ready to be given notes; tuplets, ties, bars, modulations, repeats on bar lines; the
               melody, when there is one, as a part of its own above it, with its keys and clefs);
-              MIDI as it is heard (the melody on channel 2); JSON, the composition itself; a share link. <b>Back up everything</b>
+              MIDI as it is heard (the melody on channel 2); JSON, the composition itself; a share
+              link. <b>Back up everything</b>
               saves the whole library as one file; Open a file brings a composition or a backup in
               (nothing is ever replaced).
             </p>

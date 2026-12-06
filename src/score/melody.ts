@@ -30,6 +30,8 @@ import {
   CLEF_W,
   flaggedOf,
   HEAD_W,
+  joined,
+  REST_W,
   keyStep,
   onsetsOf,
   SMALL_CLEF_W,
@@ -45,6 +47,13 @@ const LEDGER_W = 0.16 * SP;
 const LEDGER_EXT = 0.4 * SP;
 const BEAM_W = 0.5 * SP;
 const STEM_LEN = 3.5 * SP;
+/** From one beam to the next (sixteenths, thirty-seconds). */
+const BEAM_GAP = 0.75 * SP;
+const FLAGS: Record<number, [string, string]> = {
+  1: [G.flagUp, G.flagDown],
+  2: [G.flag16Up, G.flag16Down],
+  3: [G.flag32Up, G.flag32Down],
+};
 
 export interface MelodyState {
   doc: Doc;
@@ -99,6 +108,8 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
   c.textBaseline = 'alphabetic';
 
   const placedAll: Placed[] = [];
+  /** Tuplet beats on each row: their pieces (notes and rests), drawn with a number. */
+  const tuplets: { r: number; n: number; ps: StaffNote[]; xs: number[] }[] = [];
   for (let r = 0; r < g.R; r++) {
     if (!g.mel[r] || !seen(r)) continue;
     const row = g.rows[r]!;
@@ -180,6 +191,13 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
         const t = times[p.k]!;
         if (s.reveal && (t < s.reveal.a - EPS || t >= s.reveal.b - EPS)) continue;
         const x = rowX(row, t);
+        if (p.tuplet) {
+          const last = tuplets[tuplets.length - 1];
+          if (last && last.r === r && last.ps[0]!.beat === p.beat) {
+            last.ps.push(p);
+            last.xs.push(x);
+          } else tuplets.push({ r, n: p.tuplet, ps: [p], xs: [x] });
+        }
         const ink = inkOf(p, times, s, P);
         c.fillStyle = ink;
         c.strokeStyle = ink;
@@ -197,22 +215,12 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
     }
   }
 
-  // beams: eighths back to back in one beat and one row, one stem direction for the group
+  // beams: eighths and shorter back to back in one beat and one row, one stem direction
   const groups: Placed[][] = [];
   placedAll.forEach((q, i) => {
     const prev = placedAll[i - 1];
     const last = groups[groups.length - 1];
-    if (
-      prev &&
-      last &&
-      last.includes(prev) &&
-      q.p.len === 1 &&
-      prev.p.len === 1 &&
-      q.p.beat === prev.p.beat &&
-      q.r === prev.r &&
-      prev.p.k + 1 === q.p.k
-    )
-      last.push(q);
+    if (prev && last && last.includes(prev) && q.r === prev.r && joined(prev.p, q.p)) last.push(q);
     else groups.push([q]);
   });
   for (const gr of groups) {
@@ -228,10 +236,12 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
       const ends = (q: Placed) => (up ? Math.max(...q.steps) : Math.min(...q.steps));
       const dy = Math.max(-SP, Math.min(SP, (yOf(ends(l)) - yOf(ends(f))) * 0.5));
       const slope = l.sx === f.sx ? 0 : dy / (l.sx - f.sx);
-      // shift the line so that every stem is long enough
+      // shift the line so that every stem is long enough (longer under more beams)
+      const levels = Math.max(...gr.map((q) => q.p.vt));
+      const len = STEM_LEN + Math.max(0, levels - 2) * BEAM_GAP;
       let base = up ? Infinity : -Infinity;
       for (const q of gr) {
-        const need = yOf(ends(q)) + (up ? -STEM_LEN : STEM_LEN) - slope * (q.sx - f.sx);
+        const need = yOf(ends(q)) + (up ? -len : len) - slope * (q.sx - f.sx);
         base = up ? Math.min(base, need) : Math.max(base, need);
       }
       // beams far from the staff reach back to the middle line
@@ -248,21 +258,45 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
       const ya = f.sy;
       const yb = l.sy;
       const th = up ? BEAM_W : -BEAM_W;
-      c.beginPath();
-      c.moveTo(xa, ya);
-      c.lineTo(xb, yb);
-      c.lineTo(xb, yb + th);
-      c.lineTo(xa, ya + th);
-      c.closePath();
-      c.fill();
+      const beam = (x0: number, x1: number, level: number) => {
+        const off = (up ? 1 : -1) * level * BEAM_GAP;
+        const y0 = ya + slope * (x0 - xa) + off;
+        const y1 = ya + slope * (x1 - xa) + off;
+        c.beginPath();
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
+        c.lineTo(x1, y1 + th);
+        c.lineTo(x0, y0 + th);
+        c.closePath();
+        c.fill();
+      };
+      void yb;
+      beam(xa, xb, 0);
+      // sixteenths and thirty-seconds: a beam more between neighbours that both have it, else a
+      // stub (to the right for the first note, else to the left)
+      for (let lv = 2; lv <= levels; lv++) {
+        gr.forEach((q, i) => {
+          if (q.p.vt < lv) return;
+          const n = gr[i + 1];
+          const pv = gr[i - 1];
+          if (n && n.p.vt >= lv) beam(q.sx - STEM_W / 2, n.sx + STEM_W / 2, lv - 1);
+          else if (!pv || pv.p.vt < lv) {
+            const stub = Math.min(1.1 * SP, Math.abs((n ?? pv)!.sx - q.sx) / 2);
+            if (i === 0) beam(q.sx - STEM_W / 2, q.sx + stub, lv - 1);
+            else beam(q.sx - stub, q.sx + STEM_W / 2, lv - 1);
+          }
+        });
+      }
     } else {
       const q = gr[0]!;
       setStem(q, q.up);
       const hi = yOf(Math.max(...q.steps));
       const lo = yOf(Math.min(...q.steps));
-      q.sy = q.up ? Math.min(hi - STEM_LEN, mid) : Math.max(lo + STEM_LEN, mid);
-      if (q.up && Math.max(...q.steps) >= -6) q.sy = hi - STEM_LEN;
-      if (!q.up && Math.min(...q.steps) <= 6) q.sy = lo + STEM_LEN;
+      // flags of sixteenths and thirty-seconds need a longer stem
+      const len = STEM_LEN + Math.max(0, q.p.vt - 1) * 0.5 * SP;
+      q.sy = q.up ? Math.min(hi - len, mid) : Math.max(lo + len, mid);
+      if (q.up && Math.max(...q.steps) >= -6) q.sy = hi - len;
+      if (!q.up && Math.min(...q.steps) <= 6) q.sy = lo + len;
     }
   }
 
@@ -273,7 +307,7 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
     const ink = inkOf(q.p, times, s, P);
     c.fillStyle = ink;
     const p = q.p;
-    const head = p.len >= 4 ? G.headHalf : G.headBlack;
+    const head = p.vt <= -2 ? G.headWhole : p.vt === -1 ? G.headHalf : G.headBlack;
     // ledger lines, as wide as the heads they hold (wider where a second sits beside the stem)
     const lo = Math.min(...q.steps);
     const hi = Math.max(...q.steps);
@@ -289,10 +323,10 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
     // stem
     const ext = q.up ? -0.168 * SP : 0.168 * SP;
     const y0 = q.up ? yOf(lo) + ext : yOf(hi) + ext;
-    c.fillRect(q.sx - STEM_W / 2, Math.min(y0, q.sy), STEM_W, Math.abs(q.sy - y0));
+    if (p.vt > -2) c.fillRect(q.sx - STEM_W / 2, Math.min(y0, q.sy), STEM_W, Math.abs(q.sy - y0));
     if (flagged.has(p) && !q.beamed) {
-      if (q.up) glyph(G.flagUp, q.sx - STEM_W / 2, q.sy);
-      else glyph(G.flagDown, q.sx - STEM_W / 2, q.sy);
+      const f = FLAGS[Math.min(3, p.vt)]!;
+      glyph(q.up ? f[0] : f[1], q.sx - STEM_W / 2, q.sy);
     }
     // dots: right of the heads, in a space
     if (p.dotted) {
@@ -360,6 +394,38 @@ export function drawMelody(c: CanvasRenderingContext2D, g: Geo, s: MelodyState, 
     }
   });
 
+  // tuplets: the number over the beat (with a bracket unless one beam holds it all)
+  for (const tp of tuplets) {
+    const mid = melY(g, tp.r) + MEL_MID;
+    const yOf = (step: number) => mid - (step * SP) / 2;
+    const notes = tp.ps.map((p) => placedAll.find((q) => q.p === p)).filter((q) => !!q);
+    const allBeamed =
+      notes.length === tp.ps.length && notes.length > 1 && notes.every((q) => q.beamed);
+    // above the staff, the heads and the stems
+    let top = yOf(5);
+    for (const q of notes) top = Math.min(top, yOf(Math.max(...q.steps) + 2), q.sy);
+    const y = top - 0.6 * SP;
+    const x0 = tp.xs[0]! - HALF;
+    const x1 = tp.xs[tp.xs.length - 1]! + HALF;
+    const cx = (x0 + x1) / 2;
+    c.fillStyle = P.fg;
+    c.font = `italic 700 ${1.7 * SP}px Georgia, 'Times New Roman', serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const label = String(tp.n);
+    c.fillText(label, cx, y);
+    if (!allBeamed && x1 - x0 > 2 * SP) {
+      const half = c.measureText(label).width / 2 + 0.35 * SP;
+      const w = 0.1 * SP;
+      c.fillRect(x0, y, cx - half - x0, w);
+      c.fillRect(cx + half, y, x1 - cx - half, w);
+      c.fillRect(x0, y, w, 0.6 * SP);
+      c.fillRect(x1 - w, y, w, 0.6 * SP);
+    }
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
+
   // the pitch about to be written: a ghost head at the caret
   if (s.cursor && s.cursor.pitch) {
     const k = s.cursor.k;
@@ -426,9 +492,21 @@ function drawRest(
   yOf: (s: number) => number,
   glyph: (ch: string, x: number, y: number, scale?: number) => void,
 ) {
-  const g = p.len >= 4 ? G.restHalf : p.len >= 2 ? G.restQuarter : G.restEighth;
-  const w = p.len >= 4 ? 1.13 * SP : p.len >= 2 ? 1.08 * SP : 0.988 * SP;
-  glyph(g, x - w / 2, yOf(0));
+  const g =
+    p.vt <= -2
+      ? G.restWhole
+      : p.vt === -1
+        ? G.restHalf
+        : p.vt === 0
+          ? G.restQuarter
+          : p.vt === 1
+            ? G.restEighth
+            : p.vt === 2
+              ? G.rest16
+              : G.rest32;
+  const w = REST_W[p.vt] ?? SP;
+  // a whole rest hangs from the fourth line; the others sit on the middle
+  glyph(g, x - w / 2, yOf(p.vt <= -2 ? 2 : 0));
   if (p.dotted) glyph(G.dot, x + w / 2 + 0.4 * SP, yOf(1));
 }
 

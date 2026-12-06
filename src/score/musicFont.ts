@@ -18,6 +18,10 @@ export const G = {
   dot: '',
   flagUp: '',
   flagDown: '',
+  flag16Up: '',
+  flag16Down: '',
+  flag32Up: '',
+  flag32Down: '',
   flat: '',
   natural: '',
   sharp: '',
@@ -28,6 +32,8 @@ export const G = {
   restHalf: '',
   restQuarter: '',
   restEighth: '',
+  rest16: '',
+  rest32: '',
 } as const;
 
 /** The sign for an alter (−2 … 2). */

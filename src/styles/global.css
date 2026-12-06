@@ -5367,6 +5367,7 @@ button.color-swatch[aria-pressed='true'] {
   text-overflow: ellipsis;
 }
 .pitchpad-head .pkey {
+  font-family: var(--f-body);
   min-height: 32px;
   padding: 0 10px;
   font-size: 0.85rem;

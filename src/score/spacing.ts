@@ -35,13 +35,14 @@ export const SMALL_CLEF_W = 2.1 * SP;
 /** One sharp or flat of a key signature, with the air after it. */
 export const keyStep = (fifths: number) => (fifths > 0 ? 1.0 : 0.92) * SP + 0.22 * SP;
 export const keyWidth = (fifths: number) => Math.abs(fifths) * keyStep(fifths);
-/** Rest widths (Bravura) by value in eighths. */
-const REST_W: Record<number, number> = {
+/** Rest widths (Bravura) by written value (`vt`: −2 whole … 3 thirty-second). */
+export const REST_W: Record<number, number> = {
+  [-2]: 1.13 * SP,
+  [-1]: 1.13 * SP,
+  0: 1.08 * SP,
   1: 0.988 * SP,
-  2: 1.08 * SP,
-  3: 1.08 * SP,
-  4: 1.13 * SP,
-  6: 1.13 * SP,
+  2: 1.28 * SP,
+  3: 1.5 * SP,
 };
 const AIR = 0.45 * SP;
 /** Notes never closer than this (head + air), so heads never touch. */
@@ -89,7 +90,7 @@ export function onsetsOf(
     let left = HALF;
     let right = HALF;
     if (p.rest) {
-      const w = REST_W[p.len] ?? SP;
+      const w = REST_W[p.vt] ?? SP;
       left = w / 2;
       right = w / 2;
     } else {
@@ -205,20 +206,22 @@ export function knotT(kt: readonly number[], kx: readonly number[], bw: number, 
   return kt[lo]! + f * (kt[hi]! - kt[lo]!);
 }
 
+/** Notes with a flag or a beam: an eighth or shorter. */
+export const beamable = (p: StaffNote | undefined): p is StaffNote => !!p && !p.rest && p.vt >= 1;
+
+/** Two pieces that a beam joins: both beamable, back to back, in one beat. */
+export const joined = (a: StaffNote | undefined, b: StaffNote | undefined) =>
+  beamable(a) && beamable(b) && a.beat === b.beat && a.k + a.len === b.k;
+
 /**
- * Eighths that stand alone (no eighth beside them in the same beat): they get a flag; the others
- * are beamed. Rows break the beams too, which the drawing handles; this is what spacing needs.
+ * Eighths (and shorter) that stand alone (none beside them in the same beat): they get a flag;
+ * the others are beamed. Rows break the beams too, which the drawing handles; this is what
+ * spacing needs.
  */
 export function flaggedOf(pieces: readonly StaffNote[]): Set<StaffNote> {
   const out = new Set<StaffNote>();
-  const eighth = (p: StaffNote | undefined) => !!p && !p.rest && p.len === 1;
   pieces.forEach((p, i) => {
-    if (!eighth(p)) return;
-    const a = pieces[i - 1];
-    const b = pieces[i + 1];
-    const near = (q: StaffNote | undefined) =>
-      eighth(q) && q!.beat === p.beat && Math.abs(q!.k - p.k) === 1;
-    if (!near(a) && !near(b)) out.add(p);
+    if (beamable(p) && !joined(pieces[i - 1], p) && !joined(p, pieces[i + 1])) out.add(p);
   });
   return out;
 }

@@ -126,29 +126,58 @@ describe('keys and clefs', () => {
 
 describe('the staff notes', () => {
   it('values, rests at the beats, ties where asked, accidentals to the bar line', () => {
-    let d = w(doc0(), 0, 2, 'F#4'); // a quarter (2 eighths)
-    d = w(d, 2, 3, 'F#4'); // the sign holds: none
-    d = w(d, 4, 9, 'F4'); // natural; 5 pulses = dotted quarter + quarter, tied
+    // 4:1: a pulse is a sixteenth (vt 2), a beat a quarter (vt 0)
+    let d = w(doc0(), 0, 2, 'F#4'); // an eighth
+    d = w(d, 2, 3, 'F#4'); // a sixteenth; the sign holds: none
+    d = w(d, 4, 9, 'F4'); // natural; 5 pulses = a quarter tied to a sixteenth
     d = w(d, 16, 17, 'F#4'); // a new bar: the sign again
     const s = staffNotes(d);
     const sung = s.filter((n) => !n.rest);
-    expect(sung.map((n) => [n.k, n.len, n.tie, n.shown[0]])).toEqual([
-      [0, 2, false, 1],
-      [2, 1, false, null],
-      [4, 3, true, 0],
-      [7, 2, false, null],
-      [16, 1, false, 1],
+    expect(sung.map((n) => [n.k, n.len, n.vt, n.tie, n.shown[0]])).toEqual([
+      [0, 2, 1, false, 1],
+      [2, 1, 2, false, null],
+      [4, 4, 0, true, 0],
+      [8, 1, 2, false, null],
+      [16, 1, 2, false, 1],
     ]);
-    // the rest between: pulse 3 (an eighth), then 9 → 16 cut at the beats
-    expect(s.filter((n) => n.rest).map((n) => [n.k, n.len])).toEqual([
-      [3, 1],
-      [9, 3],
-      [12, 4],
-      [17, 3],
-      [20, 4],
-      [24, 4],
-      [28, 4],
+    // the rests between, beat by beat: a sixteenth, a dotted eighth, quarters
+    expect(s.filter((n) => n.rest).map((n) => [n.k, n.len, n.vt, n.dotted])).toEqual([
+      [3, 1, 2, false],
+      [9, 3, 1, true],
+      [12, 4, 0, false],
+      [17, 3, 1, true],
+      [20, 4, 0, false],
+      [24, 4, 0, false],
+      [28, 4, 0, false],
     ]);
+  });
+
+  it('whole beats join; triplets are marked; 8:1 is thirty-seconds', () => {
+    let d = w(doc0(), 0, 12, 'C5'); // three beats: a dotted half
+    d = w(d, 16, 32, 'D5'); // a whole bar: a whole note
+    expect(
+      staffNotes(d)
+        .filter((n) => !n.rest)
+        .map((n) => [n.len, n.vt, n.dotted]),
+    ).toEqual([
+      [12, -1, true],
+      [16, -2, false],
+    ]);
+    let t = docFrom(makeMeter(4, 1, 3), ['|']);
+    t = w(t, 0, 1, 'C5');
+    t = w(t, 1, 3, 'D5');
+    t = w(t, 3, 6, 'E5');
+    expect(
+      staffNotes(t)
+        .filter((n) => !n.rest)
+        .map((n) => [n.vt, n.tuplet]),
+    ).toEqual([
+      [1, 3],
+      [0, 3],
+      [0, 0],
+    ]);
+    const e = w(docFrom(makeMeter(4, 1, 8), ['|']), 0, 1, 'C5');
+    expect(staffNotes(e)[0]!.vt).toBe(3);
   });
 
   it('a key change starts the accidentals afresh; a long note is always tied at the bar line', () => {

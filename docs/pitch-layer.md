@@ -25,7 +25,12 @@ cut at its start keeps its head; notes that begin inside go.
   ≈ 7 KB, SIL OFL), loaded on first use.
 - **Clef and key signature at the start of every row** where the staff is shown, as on paper.
 - **A note never crosses a bar line**: it is tied over it (unlike the drum layer, whose notes
-  follow the tiles). Values: a pulse is an eighth, as on the drum staff.
+  follow the tiles). **Values as written music counts them** (unlike the drum staff, where a
+  pulse is always an eighth): a beat is a quarter, so a pulse is an eighth at 2:1, a sixteenth
+  at 4:1, a thirty-second at 8:1, an eighth of a triplet at 3:1 (a 3 over the beat), a sixteenth
+  of a 5-, 6- or 7-tuplet; whole beats join into half, dotted half and whole notes; a note is
+  tied over the beat it crosses part-way. Sixteenths have two beams (a stub where a neighbour has
+  one), thirty-seconds three; flags and rests to match.
 - Heads on their pulse's tick, stems by the chord, beams within a beat, flags, dots in spaces,
   ledger lines, accidentals by the rule of written music (a sign holds to the bar line; a key
   change resets; a tied note shows none), in columns for chords, a second beside the stem, ties,

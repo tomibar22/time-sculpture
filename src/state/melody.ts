@@ -54,7 +54,7 @@ export function toggleMelodyInput(on = !ui().melodyInput): void {
     s.set({ melodyInput: false, melodyChord: false, melodyRest: false });
     return announce('Writing tiles again');
   }
-  if (s.caret === null && !s.range) setCaret(caretK());
+  if (s.caret === null && !s.range && !s.selection.length) setCaret(caretK());
   ui().set({
     melodyInput: true,
     melodyChord: false,
@@ -102,10 +102,10 @@ export function pitchSign(alter: number): void {
   setCursor({ ...p, alter: p.alter === alter && alter !== 0 ? 0 : alter });
 }
 
-/** ↑ ↓ (and the pad's arrows): the cursor, or the notes of a range when one is selected. */
+/** ↑ ↓ (and the pad's arrows): the cursor, or the notes of a selection (range or tiles). */
 export function pitchMove(move: PitchMove, notes = false): void {
-  const s = ui();
-  if (s.range && s.range.b > s.range.a) return moveNotes(s.range.a, s.range.b, move);
+  const reg = selectedRegion();
+  if (reg && reg.b > reg.a) return moveNotes(reg.a, reg.b, move);
   if (notes) {
     // ⌥↑ ⌥↓: the note just written (ending at the caret), else the one at the caret
     const k = caretK();
@@ -135,14 +135,25 @@ function moveNotes(a: number, b: number, move: PitchMove): void {
 export function writeNote(n: number): void {
   pendingSign = null;
   const s = ui();
-  const d = doc();
-  const g = E.buildGrid(d.meter);
+  let d = doc();
+  let g = E.buildGrid(d.meter);
   const k = caretK();
   const kb = s.range && s.range.b > s.range.a && n === 0 ? s.range.b : k + n;
+  // writing on past the end: the piece grows by the bars that takes (one step to undo), as it
+  // does for tiles
+  let grown = 0;
+  while (kb > g.TS && grown < 8) {
+    const r = E.appendBars(d, 1);
+    if (!r.report.ok) break;
+    d = r.doc;
+    g = E.buildGrid(d.meter);
+    grown++;
+  }
   if (kb > g.TS) return void (sfx.nope(), toast('Past the end of the piece'));
+  if (grown) toast(grown === 1 ? 'A bar added' : `${grown} bars added`);
   if (s.melodyRest) {
     const r = E.eraseMelody(d, k, kb);
-    if (r.report.ok) commit(r.doc, 'rest');
+    if (r.report.ok || grown) commit(r.report.ok ? r.doc : d, 'rest');
     ui().set({ melodyRest: false });
     return setCaret(kb, { quiet: true });
   }
