@@ -8,6 +8,7 @@ import {
   toggleMelodyInput,
   toggleRestNext,
 } from '../state/melody';
+import { midiAvailable, toggleMidiIn } from '../state/midiIn';
 import { useUiStore } from '../state/store';
 
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
@@ -23,6 +24,8 @@ export function PitchPad() {
   const pitch = useUiStore((s) => s.melodyPitch);
   const chord = useUiStore((s) => s.melodyChord);
   const rest = useUiStore((s) => s.melodyRest);
+  const midi = useUiStore((s) => s.midiIn);
+  const len = useUiStore((s) => s.melodyLen);
   const set = useUiStore((s) => s.set);
   const p = E.parsePitch(pitch);
   const key = (
@@ -55,15 +58,20 @@ export function PitchPad() {
             ? 'Next: a rest'
             : chord
               ? 'Chord: the next note joins this one'
-              : 'A digit writes it'}
+              : midi
+                ? `Play a key: ${len} pulse${len > 1 ? 's' : ''} (a digit sets it)`
+                : 'A digit writes it'}
         </span>
         {key('Clef', 'Treble or bass clef from the caret (⇧L)', toggleClefAtCaret)}
         {key('Key…', 'A key from the caret (⇧K)', () => set({ keyDialog: true }))}
+        {key('Transpose…', 'Transpose the selection, or every note (T)', () =>
+          set({ transposeDialog: true }),
+        )}
         {key('Done', 'Stop writing notes (W, Esc)', () => toggleMelodyInput(false), {
           testid: 'melody-done',
         })}
       </div>
-      <div className="pitchpad-keys">
+      <div className={`pitchpad-keys${midiAvailable() ? ' midi' : ''}`}>
         {LETTERS.map((l, i) =>
           key(l, `${l}: the nearest one (${l.toLowerCase()})`, () => pitchLetter((i + 0) % 7), {
             on: p?.step === i,
@@ -95,6 +103,17 @@ export function PitchPad() {
           },
         )}
         {key('Rest', 'The next digit is a rest (,)', toggleRestNext, { on: rest, cls: 'word' })}
+        {midiAvailable() &&
+          key(
+            'MIDI',
+            'Write from a MIDI keyboard: a key writes a note, a digit sets its length',
+            () => void toggleMidiIn(),
+            {
+              on: midi,
+              cls: 'word',
+              testid: 'melody-midi',
+            },
+          )}
       </div>
     </div>
   );

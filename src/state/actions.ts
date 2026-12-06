@@ -179,6 +179,12 @@ export function select(id: ItemId, mods: { shift?: boolean; toggle?: boolean } =
 }
 
 export function selectAll(): void {
+  if (uiState().melodyInput) {
+    // writing the melody: the whole piece as a range, notes past the tiles included
+    const TS = E.buildGrid(doc().meter).TS;
+    setUi({ selection: [], anchor: null, range: { a: 0, b: TS }, rangeAnchor: 0, caret: TS });
+    return announce('The whole piece selected');
+  }
   setUi({
     selection: doc()
       .items.filter(E.isGroup)

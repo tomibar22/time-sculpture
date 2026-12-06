@@ -350,6 +350,18 @@ export function staffNotes(doc: Doc): StaffNote[] {
     };
   };
   /** [k0, k1) as values: beat by beat; whole beats join when `join` (a note's, not rests). */
+  // the size of beat b's bar and b's place in it
+  const barSize = (b: number) => {
+    const bar = bm.barOf[b] ?? 0;
+    return (bm.barStarts[bar + 1] ?? bm.NB) - bm.barStarts[bar]!;
+  };
+  const inBar = (b: number) => b - bm.barStarts[bm.barOf[b] ?? 0]!;
+  const sameBar = (b: number, c: number) => c < g.NB && bm.barOf[b] === bm.barOf[c];
+  /** Pulses in beat b when it is divided in two, four or eight (a half beat is whole pulses). */
+  const binary = (b: number) => {
+    const d = (g.pre[b + 1] ?? g.TS) - g.pre[b]!;
+    return d === 2 || d === 4 || d === 8 ? d : 0;
+  };
   const values = (k0: number, k1: number, join: boolean) => {
     const out: { k: number; len: number; vt: number; dotted: boolean; tuplet: number }[] = [];
     let k = k0;
@@ -357,10 +369,40 @@ export function staffNotes(doc: Doc): StaffNote[] {
       const b = beatOf(k);
       const s0 = g.pre[b]!;
       const e0 = g.pre[b + 1] ?? g.TS;
+      const d1 = sameBar(b, b + 1) ? binary(b + 1) : 0;
+      // on the beat, a beat and a half: a dotted quarter (not a quarter tied to an eighth)
+      if (join && k === s0 && d1 && k1 === e0 + d1 / 2) {
+        out.push({ k, len: k1 - k, vt: 0, dotted: true, tuplet: 0 });
+        k = k1;
+        continue;
+      }
+      // off the beat, half a beat to half a beat: a quarter across the beat (an eighth, a
+      // quarter, an eighth), but not across the middle of a bar of four
+      const d0 = binary(b);
+      if (
+        join &&
+        d0 &&
+        d1 &&
+        k === s0 + d0 / 2 &&
+        k1 === e0 + d1 / 2 &&
+        !(barSize(b) === 4 && inBar(b + 1) === 2)
+      ) {
+        out.push({ k, len: k1 - k, vt: 0, dotted: false, tuplet: 0 });
+        k = k1;
+        continue;
+      }
       if (k === s0 && e0 <= k1) {
         // whole beats: a quarter, or joined into a half, a dotted half, a whole
         let n = 1;
         if (join) while (b + n < g.NB && g.pre[b + n + 1]! <= k1 && n < 4) n++;
+        // two empty beats on the half of a bar of four: a half rest
+        else if (
+          barSize(b) === 4 &&
+          inBar(b) % 2 === 0 &&
+          sameBar(b, b + 1) &&
+          (g.pre[b + 2] ?? Infinity) <= k1
+        )
+          n = 2;
         out.push({
           k,
           len: g.pre[b + n]! - k,
@@ -466,4 +508,82 @@ export function melodyText(meter: Meter): string {
     at = n.kb;
   }
   return out.join(' ');
+}
+
+/* ------------------------------------------------------------------ the clipboard */
+
+/** Notes copied: their places in pulses from the copy's start, and its length. */
+export interface MelodyClip {
+  len: number;
+  notes: { at: number; n: number; pitches: readonly PitchName[] }[];
+}
+
+/** The notes that begin in [ka, kb) (cut at kb), as a clip of length kb − ka. */
+export function sliceMelody(meter: Meter, ka: number, kb: number): MelodyClip {
+  const notes = melodyOf(meter)
+    .filter((n) => n.ka >= ka && n.ka < kb)
+    .map((n) => ({ at: n.ka - ka, n: Math.min(n.kb, kb) - n.ka, pitches: [...n.pitches] }));
+  return { len: Math.max(0, kb - ka), notes };
+}
+
+/**
+ * Write a clip at pulse k: the stretch it covers is cleared first (a pasted rest is a rest), its
+ * notes written in their places; what would pass the end of the piece is cut there.
+ */
+export function pasteMelody(doc: Doc, k: number, clip: MelodyClip): OpResult {
+  const g = buildGrid(doc.meter);
+  const end = Math.min(g.TS, k + clip.len);
+  if (k < 0 || k >= g.TS || end <= k) return { doc, report: fail('out-of-range') };
+  const kept = cleared(doc.meter, k, end);
+  const added = clip.notes
+    .filter((v) => k + v.at < end)
+    .map((v) => ({
+      ka: k + v.at,
+      kb: Math.min(end, k + v.at + v.n),
+      pitches: sortPitches(cleanPitches(v.pitches)),
+    }))
+    .filter((v) => v.kb > v.ka && v.pitches.length);
+  return changed(
+    doc,
+    withNotes(
+      doc,
+      [...kept, ...added].sort((x, y) => x.ka - y.ka),
+    ),
+  );
+}
+
+/** A clip as text, as the melody line reads: "C5:2 E5+G5:2 (2)". */
+export function formatMelodyClip(clip: MelodyClip): string {
+  const out: string[] = [];
+  let at = 0;
+  for (const v of clip.notes) {
+    if (v.at > at) out.push(`(${v.at - at})`);
+    out.push(`${v.pitches.join('+')}:${v.n}`);
+    at = v.at + v.n;
+  }
+  if (clip.len > at) out.push(`(${clip.len - at})`);
+  return out.join(' ');
+}
+
+/** Read a clip back from its text (null when it is not one). */
+export function parseMelodyClip(text: string): MelodyClip | null {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return null;
+  const notes: MelodyClip['notes'] = [];
+  let at = 0;
+  for (const w of words) {
+    const rest = /^\((\d+)\)$/.exec(w);
+    if (rest) {
+      at += Number(rest[1]);
+      continue;
+    }
+    const m = /^([^:]+):(\d+)$/.exec(w);
+    if (!m) return null;
+    const pitches = m[1]!.split('+');
+    const n = Number(m[2]);
+    if (!n || !pitches.every((p) => parsePitch(p))) return null;
+    notes.push({ at, n, pitches: pitches.map((p) => formatPitch(parsePitch(p)!)) });
+    at += n;
+  }
+  return notes.length ? { len: at, notes } : null;
 }

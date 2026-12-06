@@ -132,9 +132,14 @@ function moveNotes(a: number, b: number, move: PitchMove): void {
 }
 
 /** A digit: a note of n pulses at the caret (or a chord's next pitch, or n pulses of rest). */
-export function writeNote(n: number): void {
+export function writeNote(n: number, fromKeys = false): void {
   pendingSign = null;
   const s = ui();
+  // with a MIDI keyboard the keyboard's keys write; a digit only says how long (as in Dorico)
+  if (s.midiIn && !fromKeys && !s.melodyRest && n > 0) {
+    ui().set({ melodyLen: n });
+    return toast(`Notes of ${n} pulse${n > 1 ? 's' : ''}: play them on the keyboard`);
+  }
   let d = doc();
   let g = E.buildGrid(d.meter);
   const k = caretK();
@@ -163,6 +168,7 @@ export function writeNote(n: number): void {
   const r = E.writeMelody(d, k, kb, pitches);
   if (!r.report.ok) return void sfx.nope();
   commit(r.doc, 'note');
+  if (kb > k) ui().set({ melodyLen: kb - k });
   sfx.pitch(pitches);
   if (!s.melodyChord) setCaret(kb, { quiet: true });
   else ui().set({ caret: k, range: null, rangeAnchor: null });
@@ -277,11 +283,120 @@ export function toggleClefAtCaret(): void {
   toast(next === 'bass' ? 'Bass clef from here' : 'Treble clef from here', { undo: true });
 }
 
-/** Transpose the range (or every note): in the key by steps, or by semitones. */
-export function transposeNotes(move: PitchMove): void {
+/** What Transpose works on: the selection's stretch, else the whole piece. */
+export function transposeScope(): { a: number; b: number; all: boolean } {
   const reg = selectedRegion();
-  const g = E.buildGrid(doc().meter);
-  const a = reg && reg.b > reg.a ? reg.a : 0;
-  const b = reg && reg.b > reg.a ? reg.b : g.TS;
-  moveNotes(a, b, move);
+  const TS = E.buildGrid(doc().meter).TS;
+  if (reg && reg.b > reg.a) return { ...reg, all: reg.a === 0 && reg.b >= TS };
+  return { a: 0, b: TS, all: true };
+}
+
+/** Transpose the selection's notes (or every note): in the key by steps, by semitones, octaves. */
+export function transposeNotes(move: PitchMove, words = ''): boolean {
+  const { a, b } = transposeScope();
+  const r = E.moveMelody(doc(), a, b, move);
+  if (!r.report.ok) {
+    sfx.nope();
+    toast(
+      r.report.reason === 'out-of-range'
+        ? 'Some notes would go off the staff\u2019s range'
+        : 'No notes there to transpose',
+    );
+    return false;
+  }
+  commit(r.doc, 'transpose');
+  if (words) toast(words, { undo: true });
+  return true;
+}
+
+/* ------------------------------------------------------------------ the notes' clipboard */
+
+/**
+ * ⌘C / ⌘X while writing the melody: the notes that begin in the selection (range or tiles),
+ * without the tiles; a cut leaves rests. Returns the text for the system clipboard.
+ */
+export function copyNotes(cut = false): string | null {
+  const reg = selectedRegion();
+  if (!reg || reg.b <= reg.a) {
+    sfx.nope();
+    toast('Select a stretch to copy its notes');
+    return null;
+  }
+  const clip = E.sliceMelody(doc().meter, reg.a, reg.b);
+  if (!clip.notes.length) {
+    sfx.nope();
+    toast('No notes there to copy');
+    return null;
+  }
+  ui().set({ melodyClip: clip });
+  const text = E.formatMelodyClip(clip);
+  const said = `${clip.notes.length} note${clip.notes.length > 1 ? 's' : ''}`;
+  if (cut) {
+    const r = E.eraseMelody(doc(), reg.a, reg.b);
+    if (r.report.ok) commit(r.doc, 'cut notes');
+    setCaret(reg.a);
+    toast(`Cut ${said}`, { undo: true });
+  } else toast(`Copied ${said} (without the tiles)`);
+  return text;
+}
+
+/** ⌘V while writing the melody: the notes copied, from the caret (or the range's start). */
+export function pasteNotes(clip: E.MelodyClip | null = ui().melodyClip): void {
+  if (!clip?.notes.length) {
+    sfx.nope();
+    return void toast('Nothing to paste. Select notes and copy them first (⌘C)');
+  }
+  const k = caretK();
+  let d = doc();
+  // writing on past the end: the bars it needs (as writing a note does)
+  let g = E.buildGrid(d.meter);
+  let grown = 0;
+  while (k + clip.len > g.TS && grown < 8) {
+    const r = E.appendBars(d, 1);
+    if (!r.report.ok) break;
+    d = r.doc;
+    g = E.buildGrid(d.meter);
+    grown++;
+  }
+  const r = E.pasteMelody(d, k, clip);
+  if (!r.report.ok) return void sfx.nope();
+  commit(r.doc, 'paste notes');
+  setCaret(Math.min(k + clip.len, E.buildGrid(r.doc.meter).TS));
+  toast(
+    `Pasted ${clip.notes.length} note${clip.notes.length > 1 ? 's' : ''}${grown ? `, ${grown} bar${grown > 1 ? 's' : ''} added` : ''}`,
+    { undo: true },
+  );
+}
+
+/* ------------------------------------------------------------------ a MIDI keyboard */
+
+let chordAt: number | null = null;
+
+/**
+ * A key played on a MIDI keyboard (state/midiIn.ts): spelled in the key at the caret, written as
+ * a note of the length used last. Played while another key is still held, it joins that note
+ * (a chord).
+ */
+export function midiNote(midi: number, joins: boolean): void {
+  const s = ui();
+  if (!s.melodyInput) return;
+  const d = doc();
+  const name = E.formatPitch(E.spell(midi, fifthsAt(caretK())));
+  if (joins && chordAt !== null) {
+    const n = E.noteAtPulse(d.meter, chordAt);
+    if (n && n.ka === chordAt && !n.pitches.includes(name)) {
+      const r = E.writeMelody(d, n.ka, n.kb, [...n.pitches, name]);
+      if (r.report.ok) {
+        commit(r.doc, 'note');
+        ui().set({ melodyPitch: name });
+        sfx.pitch([name]);
+      }
+      return;
+    }
+  }
+  chordAt = caretK();
+  ui().set({ melodyPitch: name, melodyChord: false, melodyRest: false });
+  writeNote(s.melodyLen, true);
+  const p = E.parsePitch(name);
+  if (p) announce(E.showPitch(p));
 }

@@ -299,6 +299,27 @@ describe('MusicXML export', () => {
       expect(bb.length).toBeGreaterThan(0);
     });
 
+    it('MusicXML writes the values the staff shows: dotted quarter, half rest, triplets', () => {
+      // bar 1 at 2:1: a dotted quarter on 1, an eighth, then two empty beats (a half rest)
+      // bar 2 at 3:1: a triplet quarter + eighth, then three empty beats
+      const m = makeMeter(4, 2, 2);
+      let d = docFrom(m, [4, '|']);
+      d = E.setSubdivision(d, [4, 5, 6, 7], 3).doc;
+      d = E.writeMelody(d, 0, 3, ['C5']).doc;
+      d = E.writeMelody(d, 3, 4, ['D5']).doc;
+      d = E.writeMelody(d, 8, 10, ['E5']).doc;
+      d = E.writeMelody(d, 10, 11, ['F5']).doc;
+      const x = parse(musicXml(d, 'T', 72)).querySelector('part#P2')!;
+      const said = [...x.querySelectorAll('note')].map(
+        (n) =>
+          `${n.querySelector('rest') ? 'r' : 'n'}:${n.querySelector('type')!.textContent}${n.querySelector('dot') ? '.' : ''}${n.querySelector('time-modification') ? '/3' : ''}`,
+      );
+      expect(said.slice(0, 3)).toEqual(['n:quarter.', 'n:eighth', 'r:half']);
+      expect(said.slice(3, 5)).toEqual(['n:quarter/3', 'n:eighth/3']);
+      expect(x.querySelectorAll('tuplet[type="start"]')).toHaveLength(1);
+      expect(x.querySelectorAll('tuplet[type="stop"]')).toHaveLength(1);
+    });
+
     it('no melody, no melody part', () => {
       const d = parse(musicXml(docFrom(makeMeter(4, 1, 1), [4, '|']), 'T', 72));
       expect(d.querySelectorAll('score-part')).toHaveLength(1);

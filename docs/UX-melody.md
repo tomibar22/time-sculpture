@@ -34,13 +34,19 @@ held sideways) with the pitch pad; a player on an iPhone starting from nothing; 
 9. Writing begins where the caret is; a caret put a pulse late leaves a rest before the first
    note. Expected, and visible now that values are right.
 
-## Ideas (not done yet)
+## Ideas (done in the next round)
 
 10. A "Transpose…" dialog (an interval, up / down, in the key or chromatic) for people who do not
-    know the arrow keys.
-11. Copy and paste of notes (with or without the tiles under them).
+    know the arrow keys. → **Done** (T, the pad, the range bar's More).
+11. Copy and paste of notes (with or without the tiles under them). → **Done** (⌘C/X/V while
+    writing notes: the notes alone; tiles copied keep the notes over them).
 12. A MIDI keyboard (Web MIDI) to play pitches in: the cursor follows the key pressed, a digit
-    writes it.
+    writes it. → **Done**, Dorico's way: a key writes at the length used last, a digit sets the
+    length, keys held together are a chord.
 13. Dotted values across a beat (a dotted quarter starting on a beat of 2:1 is written as a
-    quarter tied to an eighth today: correct, but Dorico would write the dotted quarter).
-14. Half rests for two empty beats in 4/4 (now: two quarter rests).
+    quarter tied to an eighth today: correct, but Dorico would write the dotted quarter). →
+    **Done**, and a quarter across the beat off the beat (not over the middle of a bar of 4).
+14. Half rests for two empty beats in 4/4 (now: two quarter rests). → **Done**.
+15. ⌘A while writing notes covered only the tiles' span, so notes past the last tile could not
+    be transposed with it. → **Done** (the whole piece as a range).
+16. MusicXML wrote the melody by its own rules, not the staff's. → **Done** (from `staffNotes`).

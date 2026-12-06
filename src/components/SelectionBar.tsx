@@ -48,7 +48,7 @@ import { openFill } from '../state/fill';
 import { chordTarget, openChord } from '../state/chords';
 import { hasOwnColor, openColor, randomColor, resetColor } from '../state/tileColors';
 import { toggleAccent } from '../state/accents';
-import { toggleMelodyInput, toggleMelodyStaffOver } from '../state/melody';
+import { toggleMelodyInput, toggleMelodyStaffOver, transposeScope } from '../state/melody';
 import { notesRegion, notesShownOver, openNotes, toggleNotesOver } from '../state/notation';
 import { cancelSwap, swapNow, swapStep } from '../state/swap';
 import { useDocStore, useUiStore } from '../state/store';
@@ -512,6 +512,7 @@ function CaretBar() {
               <MuteButton />
               <NotesButton />
               <MelodyStaffButton />
+              <TransposeButton />
               <WriteNotesButton />
               <button
                 type="button"
@@ -968,6 +969,25 @@ function MelodyStaffButton() {
       onClick={() => toggleMelodyStaffOver()}
     >
       Melody staff
+    </button>
+  );
+}
+
+/** Transpose the notes under the selection (only when it holds some). */
+function TransposeButton() {
+  const doc = useDocStore((s) => s.doc);
+  useUiStore((s) => s.range);
+  useUiStore((s) => s.selection);
+  const set = useUiStore((s) => s.set);
+  const { a, b } = transposeScope();
+  if (!E.melodyOf(doc.meter).some((n) => n.ka >= a && n.ka < b)) return null;
+  return (
+    <button
+      type="button"
+      title="Transpose these notes: an interval up or down, in the key or by semitones"
+      onClick={() => set({ transposeDialog: true })}
+    >
+      Transpose…
     </button>
   );
 }

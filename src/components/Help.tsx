@@ -320,9 +320,17 @@ export function Help() {
             <p>
               Clef (<b>⇧L</b>) and key (<b>⇧K</b>, or Key… on the pad) change from the caret on;
               each row begins with them, as on paper. A note is tied over a bar line. To transpose,
-              select a stretch and use <b>↑ ↓</b> (in the key), <b>⇧↑ ⇧↓</b> (semitones) or{' '}
-              <b>⌘↑ ⌘↓</b>. The staff button beside the zoom shows or hides it; Play sounds each
-              note as a soft sine, with the drums.
+              <b>T</b> (or Transpose… on the pad and in the bars) asks for an interval, up or down,
+              in the key or by semitones, for the selection or every note; <b>↑ ↓</b>, <b>⇧↑ ⇧↓</b>{' '}
+              and <b>⌘↑ ⌘↓</b> do it by steps. The staff button beside the zoom shows or hides it;
+              Play sounds each note as a soft sine, with the drums.
+            </p>
+            <p>
+              While writing notes, <b>⌘A</b> selects the whole piece and <b>⌘C ⌘X ⌘V</b> copy, cut
+              and paste the notes alone (the tiles stay); copying tiles when not writing notes takes
+              the notes over them along, and pasting them writes both. With a MIDI keyboard (Chrome,
+              Edge: MIDI on the pad) a key played writes a note, keys held together a chord, and a
+              digit sets how long the next notes are.
             </p>
           </details>
           <h3 className="help-group">Listen and practise</h3>
@@ -707,7 +715,7 @@ export function Help() {
                   <dt>
                     <kbd>W</kbd>
                   </dt>
-                  <dd>write the melody: A–G, ↑ ↓, − = 0, digits, Q chord</dd>
+                  <dd>write the melody: A–G, ↑ ↓, − = 0, digits, Q chord, T transpose</dd>
                   <dt>
                     <kbd>[ ]</kbd>
                   </dt>

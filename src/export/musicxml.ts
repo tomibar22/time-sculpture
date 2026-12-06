@@ -6,15 +6,14 @@ import {
   EPS,
   isSpace,
   keyAt,
-  keyAlter,
   melodyOf,
   nearestPulse,
-  parsePitch,
   repeatsOf,
+  staffNotes,
   strokesOf,
   voltaRepeat,
 } from '../engine';
-import type { Doc, Pitch } from '../engine';
+import type { Doc, Pitch, StaffNote } from '../engine';
 
 /**
  * The piece as MusicXML, as it is written: one staff with the rhythm on a single pitch, ready to
@@ -169,17 +168,9 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
   });
   const drums = units.some((u) => u.sound && u.low);
 
-  // the melody: every pulse its note, or -1
+  // the melody, as the app's staff writes it (values, tuplets, ties, accidentals)
   const tunes = melodyOf(doc.meter).filter((n) => n.kb > n.ka && n.pitches.length);
-  const sung: Voice = { owner: new Array<number>(grid.TS).fill(-1), sounds: (u) => u >= 0 };
-  tunes.forEach((n, i) => {
-    for (let k = n.ka; k < n.kb && k < grid.TS; k++) sung.owner[k] = i;
-  });
-  const pitchesOf = (u: number): Pitch[] =>
-    (tunes[u]?.pitches ?? [])
-      .map((x) => parsePitch(x))
-      .filter((x): x is Pitch => !!x)
-      .sort((a, b) => a.octave * 7 + a.step - (b.octave * 7 + b.step));
+  const staff = tunes.length ? staffNotes(doc) : [];
   const hasMelody = tunes.length > 0;
 
   const noteType = (p: Piece) => {
@@ -233,37 +224,45 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
       .join('\n');
   };
 
-  /** A melody note (each pitch of a chord a <note>, the others with <chord/>), or a rest. */
+  /** A piece of the melody (each pitch of a chord a <note>, the others with <chord/>), or a rest. */
   const ACC = { [-2]: 'flat-flat', [-1]: 'flat', 0: 'natural', 1: 'sharp', 2: 'double-sharp' };
-  const melodyNote = (p: Piece, tuplet: Tup, shown: (q: Pitch) => boolean): string => {
-    const { type, dot, tm } = noteType(p);
-    const pitches = p.sound ? pitchesOf(p.u) : [];
-    const one = (q: Pitch | null, i: number) =>
-      [
+  const melodyNote = (p: StaffNote, tuplet: Tup): string => {
+    const dur = Math.round((grid.times[p.k + p.len]! - grid.times[p.k]!) * DIV);
+    const tieIn = !p.rest && !p.head;
+    const tm = p.tuplet ? [p.tuplet, p.tuplet === 3 ? 2 : 4] : null;
+    const one = (q: Pitch | null, i: number) => {
+      const sign = q ? p.shown[i] : null;
+      const n: string[] = [];
+      if (tieIn) n.push('<tied type="stop"/>');
+      if (p.tie) n.push('<tied type="start"/>');
+      // a tuplet bracket belongs to the chord's first note only
+      if (i === 0 && (tuplet === 'start' || tuplet === 'both')) n.push('<tuplet type="start"/>');
+      if (i === 0 && (tuplet === 'stop' || tuplet === 'both')) n.push('<tuplet type="stop"/>');
+      return [
         '      <note>',
         i > 0 ? '        <chord/>' : '',
         q
           ? `        <pitch><step>${'CDEFGAB'[q.step]}</step>${q.alter ? `<alter>${q.alter}</alter>` : ''}<octave>${q.octave}</octave></pitch>`
           : '        <rest/>',
-        `        <duration>${(DIV / p.d) * p.j}</duration>`,
-        p.tieIn ? '        <tie type="stop"/>' : '',
-        p.tieOut ? '        <tie type="start"/>' : '',
+        `        <duration>${dur}</duration>`,
+        tieIn ? '        <tie type="stop"/>' : '',
+        p.tie ? '        <tie type="start"/>' : '',
         '        <voice>1</voice>',
-        `        <type>${type}</type>`,
-        dot ? '        <dot/>' : '',
-        q && !p.tieIn && shown(q)
-          ? `        <accidental>${ACC[q.alter as -2 | -1 | 0 | 1 | 2]}</accidental>`
+        `        <type>${TYPES[p.vt + 2]}</type>`,
+        p.dotted ? '        <dot/>' : '',
+        sign !== null && sign !== undefined
+          ? `        <accidental>${ACC[sign as -2 | -1 | 0 | 1 | 2]}</accidental>`
           : '',
         tm
           ? `        <time-modification><actual-notes>${tm[0]}</actual-notes><normal-notes>${tm[1]}</normal-notes></time-modification>`
           : '',
-        // a tuplet bracket belongs to the chord's first note only
-        notations(p, i === 0 ? tuplet : null, false),
+        n.length ? `        <notations>${n.join('')}</notations>` : '',
         '      </note>',
       ]
         .filter(Boolean)
         .join('\n');
-    return (pitches.length ? pitches : [null]).map(one).join('\n');
+    };
+    return (p.rest || !p.pitches.length ? [null] : p.pitches).map(one).join('\n');
   };
 
   // repeat signs and endings that sit on bar lines
@@ -296,11 +295,12 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
   const keyXml = (fifths: number, mode?: string) =>
     `        <key><fifths>${fifths}</fifths>${mode ? `<mode>${mode}</mode>` : '<mode>major</mode>'}</key>`;
 
+  const byBeat = new Map<number, StaffNote[]>();
+  for (const p of staff) byBeat.set(p.beat, [...(byBeat.get(p.beat) ?? []), p]);
+
   const part = (which: 'rhythm' | 'melody', top: boolean): string => {
-    const voice = which === 'melody' ? sung : rhythm;
     const measures: string[] = [];
     let barSize = -1;
-    let fifths = keyAt(doc.meter, 0).fifths;
     let done = 0; // key and clef changes written up to this pulse
     bm.barStarts.forEach((b0, bar) => {
       const b1 = bm.barStarts[bar + 1] ?? bm.NB;
@@ -332,7 +332,6 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
         if (which === 'melody') {
           const k = bar === 0 ? keyAt(doc.meter, 0) : key0;
           if (k) lines.push(keyXml(k.fifths, k.mode));
-          if (k) fifths = k.fifths;
         }
         if (newSize)
           lines.push(`        <time><beats>${barSize}</beats><beat-type>4</beat-type></time>`);
@@ -358,14 +357,6 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
           '      </direction>',
         );
       }
-      // accidentals as on paper: a sign holds to the bar line; a key change starts afresh
-      let held = new Map<string, number>();
-      const shown = (q: Pitch) => {
-        const at = `${q.step}/${q.octave}`;
-        const was = held.get(at) ?? keyAlter(fifths, q.step);
-        held.set(at, q.alter);
-        return was !== q.alter;
-      };
       for (let b = b0; b < b1; b++) {
         // named phrase marks that start in this beat become rehearsal marks
         if (top)
@@ -374,29 +365,39 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
               lines.push(
                 `      <direction placement="above"><direction-type><rehearsal>${esc(m.name)}</rehearsal></direction-type></direction>`,
               );
-        const ps = beatPieces(voice, grid.pre[b]!, sd[b]!);
-        const tup = !!UNIT[sd[b]!]!.tuplet && ps.length > 1;
-        ps.forEach((p, i) => {
-          if (which === 'melody') {
-            // a key or a clef from inside the bar (one inside a held note waits for the next)
-            const kc = changesIn(keyAtPulse, done, p.k);
-            const cc = changesIn(clefAtPulse, done, p.k);
-            done = p.k;
-            if (kc || cc) {
-              lines.push(
-                '      <attributes>',
-                kc ? keyXml(kc.fifths, kc.mode) : '',
-                cc ? `        <clef>${CLEF_XML[cc.clef]}</clef>` : '',
-                '      </attributes>',
-              );
-              if (kc) {
-                fifths = kc.fifths;
-                held = new Map();
-              }
-            }
-          }
-          const tp: Tup = !tup ? null : i === 0 ? 'start' : i === ps.length - 1 ? 'stop' : null;
-          lines.push(which === 'melody' ? melodyNote(p, tp, shown) : rhythmNote(p, tp));
+        if (which === 'rhythm') {
+          const ps = beatPieces(rhythm, grid.pre[b]!, sd[b]!);
+          const tup = !!UNIT[sd[b]!]!.tuplet && ps.length > 1;
+          ps.forEach((p, i) => {
+            const tp: Tup = !tup ? null : i === 0 ? 'start' : i === ps.length - 1 ? 'stop' : null;
+            lines.push(rhythmNote(p, tp));
+          });
+          continue;
+        }
+        const ps = byBeat.get(b) ?? [];
+        const tups = ps.filter((p) => p.tuplet > 0);
+        ps.forEach((p) => {
+          // a key or a clef from inside the bar (one inside a held note waits for the next)
+          const kc = changesIn(keyAtPulse, done, p.k);
+          const cc = changesIn(clefAtPulse, done, p.k);
+          done = p.k;
+          if (kc || cc)
+            lines.push(
+              '      <attributes>',
+              kc ? keyXml(kc.fifths, kc.mode) : '',
+              cc ? `        <clef>${CLEF_XML[cc.clef]}</clef>` : '',
+              '      </attributes>',
+            );
+          const j = tups.indexOf(p);
+          const tp: Tup =
+            j < 0 || tups.length < 2
+              ? null
+              : j === 0
+                ? 'start'
+                : j === tups.length - 1
+                  ? 'stop'
+                  : null;
+          lines.push(melodyNote(p, tp));
         });
       }
       // right barline: an end repeat, the end of an ending, the final bar

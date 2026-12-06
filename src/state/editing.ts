@@ -173,11 +173,18 @@ const sum = (gs: readonly GroupSpec[]) => gs.reduce((a, g) => a + g.n, 0);
  * Put groups where the user is writing: over a range (they must fit; the rest of the range
  * becomes silence), over selected tiles, or at the caret. Leaves the caret after them.
  */
-function write(groups: GroupSpec[], label: string): boolean {
+function write(groups: GroupSpec[], label: string, notes?: E.MelodyClip | null): boolean {
   const d = doc();
-  // pasted groups bring their chords (written from pulse `at` on)
-  const withChords = <R extends { doc: E.Doc }>(r: R, at: number): R =>
-    r.doc === d ? r : { ...r, doc: E.placeChords(r.doc, at, groups, d) };
+  // pasted groups bring their chords (written from pulse `at` on), and their notes
+  const withChords = <R extends { doc: E.Doc }>(r: R, at: number): R => {
+    if (r.doc === d) return r;
+    let next = E.placeChords(r.doc, at, groups, d);
+    if (notes?.notes.length) {
+      const m = E.pasteMelody(next, at, notes);
+      if (m.report.ok) next = m.doc;
+    }
+    return { ...r, doc: next };
+  };
   const s = ui();
   const sound = () => (groups[0]?.kind === 'rest' ? sfx.remove() : sfx.add(groups[0]?.n ?? 3));
   const text = E.formatGroups(groups);
@@ -331,6 +338,12 @@ export function deleteAtCaret(dir: -1 | 1): boolean {
 
 /* ------------------------------------------------------------------ clipboard */
 
+/**
+ * The notes copied with the tiles (a stretch of the piece: its tiles and the melody over them).
+ * A paste of the same tiles writes them back over the pasted tiles, in one undo step.
+ */
+let tileNotes: { clip: string; notes: E.MelodyClip } | null = null;
+
 export function copySelection(cut = false): string | null {
   const d = doc();
   const s = ui();
@@ -339,9 +352,13 @@ export function copySelection(cut = false): string | null {
   const text = E.formatGroups(groups);
   const clip = E.formatClip(groups); // the system clipboard's text keeps the chords
   setUi({ clipboard: groups });
+  // the melody over a stretch of whole tiles goes along (a scattered selection takes none)
+  const reg = selectedRegion();
+  const notes = reg && reg.b - reg.a === sum(groups) ? E.sliceMelody(d.meter, reg.a, reg.b) : null;
+  tileNotes = notes?.notes.length ? { clip, notes } : null;
   if (!cut) {
     sfx.snap();
-    toast(`Copied ${text}`);
+    toast(`Copied ${text}${tileNotes ? ' with its notes' : ''}`);
     return clip;
   }
   if (s.range) {
@@ -373,7 +390,9 @@ export function paste(groups: GroupSpec[] = ui().clipboard): void {
     return void toast('Nothing to paste. Select groups and copy them first.');
   }
   const text = E.formatGroups(groups);
-  if (write(groups, `paste ${text}`)) announce(`Pasted ${text}`);
+  // the same tiles as copied last: their notes come too
+  const notes = tileNotes && tileNotes.clip === E.formatClip(groups) ? tileNotes.notes : null;
+  if (write(groups, `paste ${text}`, notes)) announce(`Pasted ${text}`);
 }
 
 /* ------------------------------------------------------------------ shaping */

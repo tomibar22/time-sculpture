@@ -15,7 +15,7 @@ import { useUiStore } from '../state/store';
  * The keys while the melody is being written (W), Dorico's way where it fits: A–G a pitch (the
  * nearest one), ↑ ↓ a step in the key, ⇧↑ ⇧↓ a semitone, ⌘↑ ⌘↓ an octave, ⌥↑ ⌥↓ the note just
  * written, − = 0 flat / sharp / natural, a digit a note of that many pulses, Q chord, "," rest,
- * ⌫ back, ⇧L clef, ⇧K key, W or Esc stop. Returns true when the key was taken.
+ * ⌫ back, ⇧L clef, ⇧K key, T transpose, W or Esc stop. Returns true when the key was taken.
  */
 export function melodyKey(e: KeyboardEvent, k: string): boolean {
   const mod = e.metaKey || e.ctrlKey;
@@ -38,6 +38,8 @@ export function melodyKey(e: KeyboardEvent, k: string): boolean {
   if (e.shiftKey && k === 'l') return take(toggleClefAtCaret);
   if (e.shiftKey && k === 'k') return take(() => useUiStore.getState().set({ keyDialog: true }));
   if (e.altKey) return false;
+  if (k === 't' && !e.shiftKey)
+    return take(() => useUiStore.getState().set({ transposeDialog: true }));
   if (e.code === 'Minus' || e.key === '-') return take(() => pitchSign(-1));
   if (e.code === 'Equal' || e.key === '+' || e.key === '#' || e.key === '=')
     return take(() => pitchSign(1));

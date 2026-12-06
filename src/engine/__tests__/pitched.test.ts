@@ -14,6 +14,11 @@ import {
   setClef,
   setKey,
   staffNotes,
+  sliceMelody,
+  pasteMelody,
+  formatMelodyClip,
+  parseMelodyClip,
+  melodyText,
   togglePitchAt,
   writeMelody,
 } from '../pitched';
@@ -147,8 +152,7 @@ describe('the staff notes', () => {
       [12, 4, 0, false],
       [17, 3, 1, true],
       [20, 4, 0, false],
-      [24, 4, 0, false],
-      [28, 4, 0, false],
+      [24, 8, -1, false], // the second half of a bar of four: a half rest
     ]);
   });
 
@@ -178,6 +182,42 @@ describe('the staff notes', () => {
     ]);
     const e = w(docFrom(makeMeter(4, 1, 8), ['|']), 0, 1, 'C5');
     expect(staffNotes(e)[0]!.vt).toBe(3);
+  });
+
+  it('a dotted quarter on the beat, a quarter across the beat off it (not across the middle)', () => {
+    // 2:1, four beats: C a beat and a half, D an eighth; E on the "and" of 3 … no: of 1 → 2
+    let d = w(docFrom(makeMeter(4, 1, 2), ['|']), 0, 3, 'C5');
+    d = w(d, 3, 4, 'D5');
+    d = w(d, 5, 7, 'E5'); // the "and" of 3 to the "and" of 4: a quarter across beat 4
+    const sung = staffNotes(d).filter((n) => !n.rest);
+    expect(sung.map((n) => [n.k, n.len, n.vt, n.dotted, n.tie])).toEqual([
+      [0, 3, 0, true, false],
+      [3, 1, 1, false, false],
+      [5, 2, 0, false, false],
+    ]);
+    // the "and" of 2 to the "and" of 3 crosses the middle of the bar: tied eighths
+    const m = w(docFrom(makeMeter(4, 1, 2), ['|']), 3, 5, 'C5');
+    expect(
+      staffNotes(m)
+        .filter((n) => !n.rest)
+        .map((n) => [n.len, n.tie]),
+    ).toEqual([
+      [1, true],
+      [1, false],
+    ]);
+  });
+
+  it('notes copied and pasted keep their places; text goes both ways', () => {
+    let d = w(doc0(), 0, 2, 'C5');
+    d = w(d, 4, 6, 'E5', 'G5');
+    const clip = sliceMelody(d.meter, 0, 8);
+    expect(formatMelodyClip(clip)).toBe('C5:2 (2) E5+G5:2 (2)');
+    expect(parseMelodyClip('C5:2 (2) E5+G5:2 (2)')).toEqual(clip);
+    const p = pasteMelody(d, 16, clip).doc;
+    expect(melodyText(p.meter)).toBe('C5:2 (2) E5+G5:2 (10) C5:2 (2) E5+G5:2');
+    // past the end it is cut there
+    expect(melodyText(pasteMelody(d, 29, clip).doc.meter)).toBe('C5:2 (2) E5+G5:2 (23) C5:2');
+    expect(parseMelodyClip('3 3 2')).toBeNull();
   });
 
   it('a key change starts the accidentals afresh; a long note is always tied at the bar line', () => {

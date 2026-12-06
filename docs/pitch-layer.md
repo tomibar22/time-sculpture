@@ -57,12 +57,23 @@ Keys (W to start, W or Esc to stop), after Dorico:
 | ,                   | the next digit is a rest                                                          |
 | ⌫                   | the note before the caret, or empty the range                                     |
 | ⇧L / ⇧K             | clef from the caret / the key dialog                                              |
+| T                   | Transpose…: an interval up / down, in the key or by semitones (selection or all)  |
+| ⌘A                  | the whole piece as a range (also the melody past the last tile)                   |
+| ⌘C ⌘X ⌘V            | the notes alone (`sliceMelody` / `pasteMelody`, text "C5:2 (2) E5+G5:2")          |
 
 Touch (iPhone, iPad): the **pitch pad** over the number pad (letters, ♭ ♮ ♯, a step and an octave
-up and down, Chord, Rest, Clef, Key…, Done), shaped after Dorico for iPad's keypad and StaffPad;
+up and down, Chord, Rest, MIDI, Clef, Key…, Transpose…, Done), shaped after Dorico for iPad's keypad and StaffPad;
 the number pad's digits then write notes. **A tap on the staff** puts the caret on that pulse and
 the pitch on that line or space (and starts writing). The ghost head at the caret shows what the
 next digit writes.
+
+**Tiles and notes together**: copying tiles (not writing notes) keeps the melody over a stretch
+of whole tiles; pasting the same tiles writes those notes over them, one undo step.
+
+**A MIDI keyboard** (state/midiIn.ts, Web MIDI; Chrome, Edge, Firefox, not Safari): MIDI on the
+pad. A key writes a note at the caret, spelled in the key, of the length used last
+(`ui.melodyLen`); a digit then only sets the length (Dorico's way); keys pressed while another
+is held join its note as a chord.
 
 ## Sound
 
@@ -81,8 +92,10 @@ chords shared out. It sounds with the drums (both layers), where the staff is sh
   muted stretches left out. Whatever the view shows: the file is the piece.
 - **JSON / share link / backup**: `melody`, `melodyStaff`, `keys`, `clefs` (docs/file-format.md).
 
-## Still to come
+## Values on paper
 
-- Transposing has no menu of its own yet: select a range and use ↑ ↓ (in the key), ⇧↑ ⇧↓
-  (semitones, for music where the key is not what matters) or ⌘↑ ⌘↓ (octaves); the pitch pad's
-  ▲ ▼ 8↑ 8↓ do the same with a range selected.
+A beat is a quarter. Inside a beat the fewest plain or dotted values; whole beats join (half,
+dotted half, whole); **on a beat, a beat and a half is a dotted quarter**; off the beat, half a
+beat to half a beat is a quarter across the beat (not across the middle of a bar of four); **two
+empty beats on the half of a bar of four are a half rest**. MusicXML writes exactly these
+(`staffNotes`), so the export reads as the screen.

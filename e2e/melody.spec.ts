@@ -115,3 +115,71 @@ test('long notes, writing on past the end, transposing a selection of tiles', as
   await page.keyboard.press('ArrowUp');
   await expect(melody(page)).toHaveText('Melody: A4:2 (30) G4:16');
 });
+
+test('transpose, copy and paste notes, ⌘A over the whole piece', async ({ page }) => {
+  await score(page);
+  await page.getByTestId('score').focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('KeyW');
+  for (const k of ['c', '2', 'd', '2', 'e', '2']) await page.keyboard.press(k);
+  await expect(melody(page)).toHaveText('Melody: C5:2 D5:2 E5:2');
+  // ⌘A while writing notes: the whole piece; T: up a third, in the key
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('t');
+  const dialog = page.getByRole('dialog', { name: 'Transpose' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Every note');
+  await dialog.getByTestId('transpose-key-2').click();
+  await expect(dialog).toBeHidden();
+  await expect(melody(page)).toHaveText('Melody: E5:2 F5:2 G5:2');
+  // down two semitones, from the pitch pad
+  await page
+    .getByRole('group', { name: 'Pitch pad' })
+    .getByRole('button', { name: 'Transpose…' })
+    .click();
+  await dialog.getByRole('button', { name: 'Down' }).click();
+  await dialog.getByRole('button', { name: 'Semitones' }).click();
+  await dialog.getByTestId('transpose-semi-2').click();
+  await expect(melody(page)).toHaveText('Melody: D5:2 Eb5:2 F5:2');
+  // copy the notes alone (not the tiles) and paste them at the end: a bar is added
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(melody(page)).toHaveText('Melody: D5:2 Eb5:2 F5:2 (26) D5:2 Eb5:2 F5:2');
+});
+
+test('a MIDI keyboard writes notes; keys held together make a chord', async ({ page }) => {
+  await page.addInitScript(() => {
+    const input = { name: 'Test keys', onmidimessage: null as null | ((e: unknown) => void) };
+    const w = window as unknown as Record<string, unknown>;
+    w.__midi = (a: number, b: number, c: number) =>
+      input.onmidimessage?.({ data: new Uint8Array([a, b, c]) });
+    (navigator as unknown as Record<string, unknown>).requestMIDIAccess = () =>
+      Promise.resolve({ inputs: new Map([['1', input]]), onstatechange: null });
+  });
+  await page.reload();
+  await ready(page);
+  await score(page);
+  await page.getByTestId('score').focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('KeyW');
+  await page.getByTestId('melody-midi').click();
+  await expect(page.getByTestId('melody-midi')).toHaveAttribute('aria-pressed', 'true');
+  // a digit sets the length; a key writes
+  await page.keyboard.press('3');
+  const midi = (a: number, b: number, c: number) =>
+    page.evaluate(
+      ([a, b, c]) => (window as unknown as { __midi: (...n: number[]) => void }).__midi(a!, b!, c!),
+      [a, b, c],
+    );
+  await midi(0x90, 60, 90);
+  await midi(0x80, 60, 0);
+  await expect(melody(page)).toHaveText('Melody: C4:3');
+  await midi(0x90, 62, 90);
+  await midi(0x90, 66, 90);
+  await midi(0x80, 62, 0);
+  await midi(0x80, 66, 0);
+  await expect(melody(page)).toHaveText('Melody: C4:3 D4+F#4:3');
+});

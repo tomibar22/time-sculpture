@@ -18,6 +18,7 @@ import type {
   GroupSpec,
   ItemId,
   LS,
+  MelodyClip,
   NotesMode,
   StaffGuides,
 } from '../engine';
@@ -413,6 +414,14 @@ export interface UiState {
   melodyRest: boolean;
   /** The key dialog is open (a key from the caret on). */
   keyDialog: boolean;
+  /** The transpose dialog is open (the selection's notes, or every note). */
+  transposeDialog: boolean;
+  /** Notes copied while writing the melody (⌘C / ⌘X), and with tiles copied. */
+  melodyClip: MelodyClip | null;
+  /** The length (pulses) of the note written last: a key played on a MIDI keyboard gets it. */
+  melodyLen: number;
+  /** Notes are taken from a MIDI keyboard (Web MIDI) while writing the melody. */
+  midiIn: boolean;
   staffGuides: StaffGuides;
   /** The notes dialog (how a group is played, on which drums) is open for this group. */
   notesDialog: { id: ItemId } | null;
@@ -568,6 +577,10 @@ export const useUiStore = create<UiState>((set) => ({
   melodyChord: false,
   melodyRest: false,
   keyDialog: false,
+  transposeDialog: false,
+  melodyClip: null,
+  melodyLen: 1,
+  midiIn: false,
   staffGuides: 'pulses',
   notesDialog: null,
   hiddenBeat: { on: false, every: 3 },

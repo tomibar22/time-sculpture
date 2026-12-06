@@ -1427,4 +1427,19 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   bar too, `changesIn`), ties, the rhythm's tuplets, `<accidental>` as shown; tempo / rehearsal
   only in the top part. Both parts share `beatPieces(voice, first, d)` (a `Voice` = owner per
   pulse). MIDI: the melody on channel 2 (`MELODY_CHANNEL`), every pitch of a chord, through
-  `playOrder`, mutes left out; always written, whatever the view.
+  `playOrder`, mutes left out; always written, whatever the view. MusicXML's melody part is
+  written from `staffNotes` (vt, dots, tuplets, ties, shown accidentals), so it reads as the screen.
+- **Values**: on a beat, a beat and a half = dotted quarter; off the beat, half to half = a
+  quarter across the beat (not over the middle of a bar of 4); two empty beats on the half of a
+  bar of 4 = a half rest (`values` in `staffNotes`).
+- **Transpose** (`TransposeDialog`, `ui.transposeDialog`, `transposeNotes` / `transposeScope` in
+  state/melody.ts): T while writing, "Transpose…" in the pad's head and the range bar's More (when
+  notes are there); in the key (2nd…octave) or semitones (1–12), up / down; selection else all.
+- **Notes' clipboard**: while writing, ⌘C/⌘X/⌘V use `copyNotes` / `pasteNotes` (`ui.melodyClip`,
+  engine `sliceMelody` / `pasteMelody` / `formatMelodyClip` / `parseMelodyClip`; a paste past the
+  end appends bars). Tile copy keeps the notes over a stretch of whole tiles (`tileNotes` in
+  editing.ts) and `write(…, notes)` pastes them with the tiles, one undo step. ⌘A while writing =
+  the range 0..TS (`selectAll`).
+- **MIDI keyboard** (state/midiIn.ts, `ui.midiIn`, "MIDI" on the pad only where Web MIDI exists):
+  a key → `midiNote` (spelled in the key, `ui.melodyLen` long, chord when another is held); with it
+  on a digit only sets `melodyLen` (`writeNote(n, fromKeys)`). e2e fakes `requestMIDIAccess`.

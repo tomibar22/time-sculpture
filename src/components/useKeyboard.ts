@@ -1,5 +1,5 @@
 import { toggleOutline } from '../state/outline';
-import { toggleMelodyInput, writeNote } from '../state/melody';
+import { copyNotes, pasteNotes, toggleMelodyInput, writeNote } from '../state/melody';
 import { melodyKey } from './melodyKeys';
 import { toggleAccent } from '../state/accents';
 import { openNotes, toggleNotesOver, toggleNotesView } from '../state/notation';
@@ -185,6 +185,15 @@ export function useKeyboard() {
         if (k === 'a') return void (e.preventDefault(), selectAll());
         if (k === 'z') return void (e.preventDefault(), e.shiftKey ? redo() : undo());
         if (k === 'y') return void (e.preventDefault(), redo());
+        if (useUiStore.getState().melodyInput && !hasTextSelection()) {
+          // writing the melody: the notes alone, without the tiles under them
+          if (k === 'c' || k === 'x') return void (copiedText = copyNotes(k === 'x'));
+          if (k === 'v') {
+            clearTimeout(pendingPaste);
+            pendingPaste = window.setTimeout(() => pasteNotes(), 60);
+            return;
+          }
+        }
         if (
           (k === 'c' || k === 'x') &&
           (hasSel || useUiStore.getState().range) &&
@@ -462,8 +471,11 @@ export function useKeyboard() {
     const onPaste = (e: ClipboardEvent) => {
       if (isTyping(e.target)) return;
       clearTimeout(pendingPaste);
-      const parsed = E.parseGroups(e.clipboardData?.getData('text/plain') ?? '');
+      const text = e.clipboardData?.getData('text/plain') ?? '';
       e.preventDefault();
+      if (useUiStore.getState().melodyInput)
+        return pasteNotes(E.parseMelodyClip(text) ?? undefined);
+      const parsed = E.parseGroups(text);
       paste(parsed ?? undefined);
     };
 

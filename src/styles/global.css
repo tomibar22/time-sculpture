@@ -5377,6 +5377,10 @@ button.color-swatch[aria-pressed='true'] {
   grid-template-columns: repeat(18, minmax(0, 1fr));
   gap: 6px;
 }
+/* with a MIDI keyboard's switch (browsers with Web MIDI) */
+.pitchpad-keys.midi {
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
 .pkey {
   min-height: 44px;
   padding: 0;
@@ -5408,7 +5412,11 @@ button.color-swatch[aria-pressed='true'] {
 }
 /* phones: the letters and signs on one line, the moves and modes on the next */
 @media (max-width: 560px) {
-  .pitchpad-keys {
+  .pitch-hint {
+    visibility: hidden;
+  }
+  .pitchpad-keys,
+  .pitchpad-keys.midi {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
   .pkey.word {
