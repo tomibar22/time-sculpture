@@ -1,7 +1,7 @@
 # Study 9 — Seven strokes, held longer (Karaikudi R. Mani)
 
-Source: a phrase by Karaikudi R. Mani, transcribed by Tomer, with his notation of it
-(`seven-strokes-mani-notation.jpg`). File: `seven-strokes-mani.timesculpture.json` (7 beats × 1
+Source: a phrase by Karaikudi R. Mani, transcribed by Tomer, with his Western notation of it on
+two drums (`seven-strokes-mani-notation.jpg`). File: `seven-strokes-mani.timesculpture.json` (7 beats × 1
 bar, 6 pulses a beat, ♩65, 42 pulses). Test: `studies.test.ts` (study 9).
 
 ## The shape
@@ -10,17 +10,28 @@ bar, 6 pulses a beat, ♩65, 42 pulses). Test: `studies.test.ts` (study 9).
 1 1 1 1 1 1 1 · 6 · 1 2 1 2 1 2 1 · 6 · 1 3 1 3 1 3 1      7 · 6 · 10 · 6 · 13 = 42
 ```
 
-## The notation
+## The notation (Western, two drums)
 
-The handwritten line writes it as strokes and holds, not as durations:
+Tomer's line is Western notation on two heights (a high and a low drum), a beat = a dotted half
+(six eighths): beamed strokes and the flagged `D` are eighths (1), `|` a quarter (2), `|.` a
+dotted quarter (3), `|` with a hollow `o.` a dotted half (6). Heads above the middle line are the
+high drum (H), below it the low drum (L):
 
-- the opening seven strokes, beamed (4 + 3), with "7" under a slur: seven 1s;
-- `|` with `o.` under it: the 6 (a stroke held for a beat);
-- `D| D| D| D`: `D` is a short stroke (1), `|` a stroke that is held, the marks under it counting
-  the extra pulses: one mark in the second statement (2), two in the third (3).
+```
+1 1 1 1 1 1 1 · 6 · 1 2 1 2 1 2 1 · 6 · 1 3 1 3 1 3 1
+H L L H H L? H  L   H L L H H H H   L   H L L H H H H
+```
 
-So each statement is the same seven strokes; what changes is only how long every other one is
-held. Mani writes what is played (seven strokes) and counts the silence under it.
+- **The 6s are low**: each statement ends in a deep stroke held for a beat.
+- **Statements 2 and 3 have one contour**: a high pickup, two lows, four highs. Grouped by
+  drum they are 1 | 3 | 6 and 1 | 4 | 8 pulses: the pickup, then a low stretch and a high
+  stretch twice as long (1 : n : 2n).
+- **Statement 1** reads H L L H H L H in the photo; with the same contour (H L L H H H H) it
+  would be 1 | 2 | 4, completing 1 : 2 : 4 → 1 : 3 : 6 → 1 : 4 : 8. Whether the sixth note is
+  low (a deliberate variant) or high is still to be confirmed.
+
+So the drums show a second growth inside the yati: the held strokes grow 1 → 2 → 3, and with
+them the low and high stretches, keeping their 1 : 2 proportion.
 
 ## What it does
 
