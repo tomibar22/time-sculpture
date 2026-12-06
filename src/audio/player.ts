@@ -8,6 +8,7 @@ import {
   playOrder,
   spanOf,
   toMain,
+  strokeStarts,
 } from '../engine';
 import type { Meter, Span } from '../engine';
 import { useDocStore, useUiStore } from '../state/store';
@@ -239,8 +240,21 @@ function schedule(): void {
     } else if (sound !== 'off' && heard)
       playClick(next, click, ui.ticks, ui.click || ui.stage || hush);
     const dur = span(ev.t0, ev.t1);
-    if (ev.onset && sound === 'all' && !hush && !muted && !silent1)
-      playGroup(next, ev.onset.n, dur * ev.onset.n, 1, !!doc.accents?.[ev.onset.id]);
+    // the notation layer: where notes are shown, a group plays its own strokes and drums
+    const stroke = ui.stage ? undefined : strokeStarts(doc, ui.notes).get(ev.k);
+    if (sound === 'all' && !hush && !muted && !silent1) {
+      if (stroke)
+        playGroup(
+          next,
+          stroke.n,
+          dur * stroke.n,
+          1,
+          stroke.first && !!doc.accents?.[stroke.id],
+          stroke.low,
+        );
+      else if (ev.onset)
+        playGroup(next, ev.onset.n, dur * ev.onset.n, 1, !!doc.accents?.[ev.onset.id]);
+    }
     const cyc = !ui.stage && ui.clickPat.on ? barsHeard % ui.clickPat.bars.length : -1;
     const phase = barsHeard - (barMap(doc.meter).barOf[ev.beat] ?? 0);
     queue.push({ t: next, T0: ev.t0, T1: ev.t1, dur, hush, bar: cyc, phase });

@@ -26,3 +26,4 @@ export * from './yati';
 export * from './speeds';
 export * from './click';
 export * from './longshort';
+export * from './notation';

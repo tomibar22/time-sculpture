@@ -14,6 +14,8 @@ export interface GroupSpec {
   readonly kind: GroupKind;
   /** The chord written over it (sounding groups only), carried by copy and paste. */
   readonly chord?: string;
+  /** How it is played (signed strokes, see engine/notation.ts), carried by copy and paste. */
+  readonly strokes?: readonly number[];
 }
 
 const sumOf = (gs: readonly GroupSpec[]) => gs.reduce((a, g) => a + g.n, 0);
@@ -99,9 +101,9 @@ export function copyGroups(doc: Doc, ids: Iterable<ItemId>): GroupSpec[] {
   return selectedIndices(doc.items, ids).map((i) => {
     const x = doc.items[i]!;
     const chord = x.kind === 'sound' ? doc.chords?.[x.id] : undefined;
-    return chord
-      ? { n: x.n, kind: 'sound', chord }
-      : { n: x.n, kind: x.kind === 'rest' ? 'rest' : 'sound' };
+    const strokes = x.kind === 'sound' ? doc.strokes?.[x.id] : undefined;
+    if (x.kind !== 'sound') return { n: x.n, kind: 'rest' };
+    return { n: x.n, kind: 'sound', ...(chord ? { chord } : {}), ...(strokes ? { strokes } : {}) };
   });
 }
 
@@ -165,7 +167,7 @@ export function parseGroups(text: string): GroupSpec[] | null {
  * (`before`), since ops build documents without them.
  */
 export function placeChords(doc: Doc, at: number, groups: readonly GroupSpec[], before: Doc): Doc {
-  if (!groups.some((g) => g.chord)) return doc;
+  if (!groups.some((g) => g.chord || g.strokes)) return doc;
   const starts = new Map<number, ItemId>();
   let p = 0;
   for (const x of doc.items) {
@@ -173,13 +175,19 @@ export function placeChords(doc: Doc, at: number, groups: readonly GroupSpec[], 
     p += x.n;
   }
   const chords: Record<ItemId, string> = { ...(before.chords ?? {}) };
+  const strokes: Record<ItemId, readonly number[]> = { ...(before.strokes ?? {}) };
   let k = at;
   for (const g of groups) {
-    const id = g.chord && g.kind === 'sound' ? starts.get(k) : undefined;
-    if (id) chords[id] = g.chord!;
+    const id = g.kind === 'sound' ? starts.get(k) : undefined;
+    if (id && g.chord) chords[id] = g.chord;
+    if (id && g.strokes && doc.items.find((x) => x.id === id)?.n === g.n) strokes[id] = g.strokes;
     k += g.n;
   }
-  return { ...doc, chords };
+  return {
+    ...doc,
+    ...(groups.some((g) => g.chord) || before.chords ? { chords } : {}),
+    ...(groups.some((g) => g.strokes) || before.strokes ? { strokes } : {}),
+  };
 }
 
 /**

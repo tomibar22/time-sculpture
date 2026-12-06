@@ -7,6 +7,7 @@ import { ModulationDialog } from './components/ModulationDialog';
 import { VoltaDialog } from './components/VoltaDialog';
 import { MarkDialog } from './components/MarkDialog';
 import { ChordDialog } from './components/ChordDialog';
+import { NotesDialog } from './components/NotesDialog';
 import { ColorDialog } from './components/ColorDialog';
 import { ContextMenu } from './components/ContextMenu';
 import { CountInOverlay } from './components/CountIn';
@@ -77,6 +78,7 @@ export function App() {
       <VoltaDialog />
       <MarkDialog />
       <ChordDialog />
+      <NotesDialog />
       <ColorDialog />
       <TempoDialog />
       <MeterDialog />

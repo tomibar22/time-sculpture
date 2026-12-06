@@ -15,6 +15,8 @@ import {
   setChord,
   setColors,
   setAccents,
+  setStrokes,
+  toggleSpan,
 } from '../engine';
 import { decodeShare, encodeShare, fromSaved, toSaved } from './serialize';
 
@@ -209,5 +211,21 @@ describe('chords', () => {
     expect(saved.start[1]).toEqual({ pulses: 3, accent: true });
     const back = fromSaved(JSON.parse(JSON.stringify(saved)));
     expect(back.doc.accents?.[back.doc.items[1]!.id]).toBe(true);
+  });
+  it('the notation layer is saved: strokes on their groups, where notes show and tie', () => {
+    let d = setStrokes(doc, doc.items[1]!.id, [1, -2]);
+    d = toggleSpan(d, 'staves', 2, 5).doc;
+    d = toggleSpan(d, 'tied', 0, 29).doc;
+    const saved = toSaved(d, 'Notes', settings);
+    expect(saved.start[1]).toEqual({ pulses: 3, strokes: [1, -2] });
+    expect(saved.notes).toEqual([{ fromBeat: d.meter.staves![0]!.a, toBeat: d.meter.staves![0]!.b }]);
+    const back = fromSaved(JSON.parse(JSON.stringify(saved)));
+    expect(back.doc.strokes?.[back.doc.items[1]!.id]).toEqual([1, -2]);
+    expect(back.doc.meter.staves).toEqual(d.meter.staves);
+    expect(back.doc.meter.tied).toEqual(d.meter.tied);
+    // strokes that do not add up are left out
+    const bad = JSON.parse(JSON.stringify(saved));
+    bad.start[1].strokes = [2, 2];
+    expect(fromSaved(bad).doc.strokes).toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import { cutStrokes, isPlainStrokes } from '../notation';
 import { buildGrid } from '../grid';
 import { clamp, group, isSpace, mintIds, spaceIndex, syncSpace } from '../doc';
 import { fail, report } from '../report';
@@ -178,8 +179,17 @@ export function sliceRange(doc: Doc, a: number, b: number): GroupSpec[] {
     const kind: GroupKind = isSpace(g.item) || g.item.kind === 'rest' || g.s < a ? 'rest' : 'sound';
     const last = out[out.length - 1];
     const chord = kind === 'sound' && !isSpace(g.item) ? doc.chords?.[g.item.id] : undefined;
+    const own = kind === 'sound' && !isSpace(g.item) ? doc.strokes?.[g.item.id] : undefined;
+    // a group cut at the end of the range keeps the strokes of its head
+    const strokes = own ? cutStrokes(own, 0, e - s) : undefined;
     if (kind === 'rest' && last?.kind === 'rest') out[out.length - 1] = { n: last.n + e - s, kind };
-    else out.push(chord ? { n: e - s, kind, chord } : { n: e - s, kind });
+    else
+      out.push({
+        n: e - s,
+        kind,
+        ...(chord ? { chord } : {}),
+        ...(strokes && !isPlainStrokes(strokes) ? { strokes } : {}),
+      });
   }
   return out;
 }

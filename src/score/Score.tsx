@@ -13,6 +13,8 @@ import {
   selectedRegion,
 } from '../state/editing';
 import { outlineMarks } from '../state/outline';
+import { flipNote } from '../state/notation';
+import { noteAt } from './staff';
 import { diveAt, zoomStep } from '../state/zoom';
 import { OVERVIEW_LEVELS, zoomLevels } from './rows';
 import { anchorAtPoint, restoreAnchor, view } from './view';
@@ -193,7 +195,14 @@ export function Score() {
     const per = s.overview ? overviewPer(width.current, doc, s.perRow, s.fitRows) : s.perRow;
     view.overviewPer = s.overview ? per : null;
     const outline = s.outline && !s.stage ? outlineMarks(doc, selectedRegion()) : null;
-    const g = geometry(width.current, doc, per, s.fitRows, outline ?? []);
+    const g = geometry(
+      width.current,
+      doc,
+      per,
+      s.fitRows,
+      outline ?? [],
+      s.overview ? 'off' : s.notes,
+    );
     geo.current = g;
     view.geo = g;
     view.canvas = cv;
@@ -280,6 +289,7 @@ export function Score() {
                 ticks: s.ticks,
               }
             : null,
+        staffGuides: s.staffGuides,
       },
       palette.current,
     );
@@ -729,6 +739,21 @@ export function Score() {
         return;
       }
     }
+    // the notes' staff: a tap on a note sends its stroke to the other drum; a tap elsewhere selects
+    // the tile above; a drag selects a range, as everywhere
+    if (h.zone === 'staff') {
+      const note = noteAt(g, doc, x, y);
+      const k = slotAt(g, x, y);
+      gesture.current = sweep(k, x, y, touch, () => {
+        if (note) return flipNote(note);
+        const at = E.floorPulse(g.grid, h.t);
+        const idx = itemAt(g, doc.items, x, rowTop(g, h.r) + L.numH + L.gap1 + 4);
+        const it = idx >= 0 ? doc.items[idx] : undefined;
+        if (it && it.kind === 'sound') return select(it.id);
+        setCaret(E.clamp(at, 0, g.grid.TS));
+      });
+      return;
+    }
     // a click on a total's bracket (under the band) selects what it spans
     if (h.zone === 'totals') {
       const ti = totalAt(g, doc, x, y);
@@ -961,7 +986,7 @@ export function Score() {
         ? 'text'
         : h.zone === 'lane'
           ? 'cell'
-          : h.zone === 'totals'
+          : h.zone === 'totals' || (h.zone === 'staff' && noteAt(g, doc, x, y))
             ? 'pointer'
             : selected && !e.altKey
               ? 'grab'

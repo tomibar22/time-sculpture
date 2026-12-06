@@ -31,6 +31,9 @@ export interface Form {
   totals: readonly Total[];
   /** Muted stretches: spans like totals, but merged into disjoint ones. */
   mutes?: readonly Total[];
+  /** Where notes are shown, and where long strokes tie at beat lines (merged like mutes). */
+  staves?: readonly Total[];
+  tied?: readonly Total[];
 }
 
 export const formOf = (m: Meter): Form => ({
@@ -40,6 +43,8 @@ export const formOf = (m: Meter): Form => ({
   doubleBars: m.doubleBars ?? [],
   totals: m.totals ?? [],
   mutes: m.mutes ?? [],
+  staves: m.staves ?? [],
+  tied: m.tied ?? [],
 });
 
 export const hasForm = (m: Meter) =>
@@ -62,13 +67,43 @@ export function mutedAt(meter: Meter, t: number): boolean {
  * already, let it sound again (only that stretch: a longer muted stretch keeps the rest).
  */
 export function toggleMute(doc: Doc, ka: number, kb: number): OpResult {
+  return toggleSpan(doc, 'mutes', ka, kb);
+}
+
+/** Stretches of the form that are kept disjoint and merged (mutes, staves, tied). */
+export type SpanKey = 'mutes' | 'staves' | 'tied';
+
+/** Is all of [a, b) (beats) inside one of these stretches? */
+export const spanCovers = (meter: Meter, key: SpanKey, a: number, b: number) =>
+  (meter[key] ?? []).some((m) => m.a <= a + EPS && m.b >= b - EPS);
+
+/** Is the time t (beats) inside one of these stretches? */
+export const spanAt = (meter: Meter, key: SpanKey, t: number) =>
+  (meter[key] ?? []).some((m) => t >= m.a - EPS && t < m.b - EPS);
+
+/**
+ * Turn the stretch pulses [ka, kb) on (added and merged), or, when all of it is on already, off
+ * (only that stretch: a longer one keeps the rest). `on` forces one way.
+ */
+export function toggleSpan(
+  doc: Doc,
+  key: SpanKey,
+  ka: number,
+  kb: number,
+  on?: boolean,
+): OpResult {
   const g = buildGrid(doc.meter);
   if (!Number.isInteger(ka) || !Number.isInteger(kb) || ka < 0 || kb > g.TS || kb <= ka)
     return { doc, report: fail('out-of-range') };
   const a = g.times[ka]!;
   const b = g.times[kb]!;
-  const cur = doc.meter.mutes ?? [];
-  const mutes: Total[] = isMuted(doc.meter, a, b)
+  const cur = doc.meter[key] ?? [];
+  const covered = spanCovers(doc.meter, key, a, b);
+  if (on === true && covered) return { doc, report: fail('no-change') };
+  const off = on === undefined ? covered : !on;
+  if (off && !cur.some((m) => m.b > a + EPS && m.a < b - EPS))
+    return { doc, report: fail('no-change') };
+  const spans: Total[] = off
     ? cur.flatMap((m) =>
         m.b <= a + EPS || m.a >= b - EPS
           ? [m]
@@ -79,7 +114,7 @@ export function toggleMute(doc: Doc, ka: number, kb: number): OpResult {
       )
     : [...cur, { a, b }];
   return {
-    doc: { ...doc, meter: withForm(doc.meter, { ...formOf(doc.meter), mutes }) },
+    doc: { ...doc, meter: withForm(doc.meter, { ...formOf(doc.meter), [key]: spans }) },
     report: report(),
   };
 }
@@ -169,9 +204,13 @@ export function withForm(
     totals: _t,
     doubleBars: _d,
     mutes: _m,
+    staves: _st,
+    tied: _ti,
     ...rest
   } = meter;
   void _m;
+  void _st;
+  void _ti;
   void _d;
   void _s;
   void _e;
@@ -235,23 +274,29 @@ export function withForm(
       totals.push({ a, b });
   }
 
-  // muted stretches: snapped like totals, then merged where they touch or overlap
-  const mutes: Total[] = [];
-  const mappedMutes = (form.mutes ?? [])
-    .map((v) => ({ ka: snap(mapSpan(v.a)), kb: snap(Math.min(mapSpan(v.b), grid.NB)) }))
-    .filter((v) => v.ka >= 0 && v.kb <= grid.TS && v.kb > v.ka)
-    .sort((x, y) => x.ka - y.ka);
-  let last: { ka: number; kb: number } | null = null;
-  const runs: { ka: number; kb: number }[] = [];
-  for (const v of mappedMutes) {
-    if (last && v.ka <= last.kb) last.kb = Math.max(last.kb, v.kb);
-    else runs.push((last = { ...v }));
-  }
-  for (const r of runs) mutes.push({ a: grid.times[r.ka]!, b: grid.times[r.kb]! });
+  // muted stretches (and staves, tied): snapped like totals, then merged where they touch or overlap
+  const merged = (spans: readonly Total[] | undefined): Total[] => {
+    const mapped = (spans ?? [])
+      .map((v) => ({ ka: snap(mapSpan(v.a)), kb: snap(Math.min(mapSpan(v.b), grid.NB)) }))
+      .filter((v) => v.ka >= 0 && v.kb <= grid.TS && v.kb > v.ka)
+      .sort((x, y) => x.ka - y.ka);
+    let last: { ka: number; kb: number } | null = null;
+    const runs: { ka: number; kb: number }[] = [];
+    for (const v of mapped) {
+      if (last && v.ka <= last.kb) last.kb = Math.max(last.kb, v.kb);
+      else runs.push((last = { ...v }));
+    }
+    return runs.map((r) => ({ a: grid.times[r.ka]!, b: grid.times[r.kb]! }));
+  };
+  const mutes = merged(form.mutes);
+  const staves = merged(form.staves);
+  const tied = merged(form.tied);
 
   return {
     ...base,
     ...(mutes.length ? { mutes } : {}),
+    ...(staves.length ? { staves } : {}),
+    ...(tied.length ? { tied } : {}),
     ...(starts.length ? { repeatStarts: starts } : {}),
     ...(ends.length ? { repeatEnds: ends } : {}),
     ...(voltas.length ? { voltas } : {}),
@@ -507,17 +552,19 @@ export function formErrors(meter: Meter): string[] {
     if (!(v.b > v.a + EPS) || v.a < -EPS || v.b > g.NB + EPS || !onPulse(v.a) || !onPulse(v.b))
       errs.push(`bad total ${v.a}–${v.b}`);
   }
-  prev = -1;
-  for (const v of meter.mutes ?? []) {
-    if (
-      !(v.b > v.a + EPS) ||
-      v.a < prev + EPS ||
-      v.b > g.NB + EPS ||
-      !onPulse(v.a) ||
-      !onPulse(v.b)
-    )
-      errs.push(`bad mute ${v.a}–${v.b}`);
-    prev = v.b;
+  for (const key of ['mutes', 'staves', 'tied'] as const) {
+    prev = -1;
+    for (const v of meter[key] ?? []) {
+      if (
+        !(v.b > v.a + EPS) ||
+        v.a < prev + EPS ||
+        v.b > g.NB + EPS ||
+        !onPulse(v.a) ||
+        !onPulse(v.b)
+      )
+        errs.push(`bad ${key === 'mutes' ? 'mute' : key} ${v.a}–${v.b}`);
+      prev = v.b;
+    }
   }
   return errs;
 }

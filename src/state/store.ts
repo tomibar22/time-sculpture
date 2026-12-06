@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   CLICK_PATTERN,
   carryAccents,
+  carryStrokes,
   carryChords,
   carryColors,
   cleanClickPattern,
@@ -17,6 +18,8 @@ import type {
   GroupSpec,
   ItemId,
   LS,
+  NotesMode,
+  StaffGuides,
 } from '../engine';
 
 import { DEFAULT_TEMPO, defaultDoc, MAX_TEMPO, MIN_TEMPO } from './defaults';
@@ -89,6 +92,10 @@ export interface DevicePrefs {
   speedUp: SpeedUp;
   /** The score shows the outline of what is written: statements, and where each lands. */
   outline: boolean;
+  /** The notation layer: notes where set, under every row, or hidden (see engine/notation.ts). */
+  notes: NotesMode;
+  /** Guides in the staff: every pulse (the default), beats only, or none. */
+  staffGuides: StaffGuides;
   /**
    * Practice: a hidden beat, a click every `every` pulses counted from where playing begins (a
    * new, larger pulse over the written one, as a tihai built in units of 3 pulses is felt).
@@ -165,6 +172,9 @@ function loadPrefs(): Partial<DevicePrefs> {
     if (typeof p.countSub === 'boolean') out.countSub = p.countSub;
     if (typeof p.landDrum === 'boolean') out.landDrum = p.landDrum;
     if (typeof p.outline === 'boolean') out.outline = p.outline;
+    if (p.notes === 'set' || p.notes === 'all' || p.notes === 'off') out.notes = p.notes;
+    if (p.staffGuides === 'pulses' || p.staffGuides === 'beats' || p.staffGuides === 'none')
+      out.staffGuides = p.staffGuides;
     if (typeof p.silentOne === 'boolean') out.silentOne = p.silentOne;
     if (typeof p.barMore === 'boolean') out.barMore = p.barMore;
     if (typeof p.hintSeen === 'boolean') out.hintSeen = p.hintSeen;
@@ -263,7 +273,10 @@ export const useDocStore = create<DocState>((set, get) => ({
   commit: (doc0, label) => {
     const s = get();
     if (doc0 === s.doc) return;
-    const doc = carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0)));
+    const doc = carryStrokes(
+      s.doc,
+      carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0))),
+    );
     set({
       doc,
       past: [...s.past.slice(-(HISTORY_LIMIT - 1)), s.doc],
@@ -385,6 +398,10 @@ export interface UiState {
   turns: { on: number; off: number };
   countSub: boolean;
   outline: boolean;
+  notes: NotesMode;
+  staffGuides: StaffGuides;
+  /** The notes dialog (how a group is played, on which drums) is open for this group. */
+  notesDialog: { id: ItemId } | null;
   hiddenBeat: HiddenBeat;
   silentOne: boolean;
   barMore: boolean;
@@ -530,6 +547,9 @@ export const useUiStore = create<UiState>((set) => ({
   countSub: false,
   landDrum: true,
   outline: false,
+  notes: 'set',
+  staffGuides: 'pulses',
+  notesDialog: null,
   hiddenBeat: { on: false, every: 3 },
   silentOne: false,
   barMore: false,
@@ -605,6 +625,8 @@ useUiStore.subscribe((s, p) => {
     s.clickPat !== p.clickPat ||
     s.speedUp !== p.speedUp ||
     s.outline !== p.outline ||
+    s.notes !== p.notes ||
+    s.staffGuides !== p.staffGuides ||
     s.hiddenBeat !== p.hiddenBeat ||
     s.silentOne !== p.silentOne ||
     s.barMore !== p.barMore ||
@@ -629,6 +651,8 @@ useUiStore.subscribe((s, p) => {
       clickPat: s.clickPat,
       speedUp: s.speedUp,
       outline: s.outline,
+      notes: s.notes,
+      staffGuides: s.staffGuides,
       hiddenBeat: s.hiddenBeat,
       silentOne: s.silentOne,
       barMore: s.barMore,

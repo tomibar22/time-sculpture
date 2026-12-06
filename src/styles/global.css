@@ -5217,3 +5217,128 @@ button.color-swatch[aria-pressed='true'] {
   border-radius: 12px;
   background: none;
 }
+
+/* ---------------------------------------------------------------- notes dialog (notation) */
+.notes-dialog .notes-ways {
+  margin: 4px 0 12px;
+  padding: 0 0 4px;
+}
+.notes-dialog .notes-ways button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.stroke-strip {
+  display: flex;
+  gap: 3px;
+  margin: 0 0 14px;
+}
+.stroke-strip button {
+  min-width: 0;
+  min-height: 64px;
+  padding: 0 2px;
+  border-radius: 9px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--f-mono);
+  position: relative;
+  overflow: hidden;
+}
+/* the high drum strikes near the top, the low one near the bottom, like the staff */
+.stroke-strip button::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.85);
+}
+.stroke-strip button.high::after {
+  top: 5px;
+}
+.stroke-strip button.low::after {
+  bottom: 5px;
+}
+.stroke-strip button.low {
+  filter: brightness(0.82);
+}
+.stroke-strip b {
+  font-size: 1rem;
+}
+.stroke-strip span {
+  font-family: var(--f-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.notes-typed {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.notes-typed .field {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.notes-typed input {
+  min-width: 0;
+  width: 100%;
+}
+.notes-typed button {
+  min-height: var(--touch);
+}
+.rows-hint.warn {
+  color: var(--warn);
+}
+.notes-view {
+  margin: 10px 0 4px;
+}
+.notes-view summary {
+  cursor: pointer;
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  list-style: none;
+}
+.notes-view summary::-webkit-details-marker {
+  display: none;
+}
+.notes-view summary::before {
+  content: '›';
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.notes-view[open] summary::before {
+  transform: rotate(90deg);
+}
+.notes-view-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+.notes-ties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.notes-ties button {
+  min-height: var(--touch);
+  padding: 0 12px;
+  background: var(--soft);
+  border-radius: var(--r-control);
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 0.85rem;
+}

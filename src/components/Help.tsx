@@ -270,6 +270,28 @@ export function Help() {
               written.
             </p>
           </details>
+          <details className="help-topic">
+            <summary>Notes under the tiles</summary>
+            <p>
+              <b>N</b> (or <b>Notes</b> in the tile bar) shows a small staff under the tiles you
+              chose: every stroke a note whose head sits on its pulse, eighths, quarters and halves
+              (dotted or not), a pulse always an eighth. Show it for a tile, a range, a row (the
+              bar’s menu) or, with the <b>♪</b> button beside the zoom (<b>⌥N</b>), everywhere.
+              <b> N</b> again hides it there.
+            </p>
+            <p>
+              <b>⇧N</b> or <b>Played as…</b> says how a tile is played inside: a 9 as 3 3 3, or 4 5,
+              and on which drum (high or low). A tap on a stroke, or on a note in the staff, moves it
+              to the other drum; you can type it too (<b>3 3L 3L</b>). The tile stays one tile of 9
+              for Fill, Land, Vary and the outline; Play plays its strokes where the notes are
+              shown.
+            </p>
+            <p>
+              A long stroke is one note. To tie it at the beat lines, tick “Tie it at the beat
+              lines” for that tile, or choose it for the whole piece under “Notes in this piece”,
+              where the guides (every pulse, beats, none) are chosen too.
+            </p>
+          </details>
           <h3 className="help-group">Listen and practise</h3>
           <details className="help-topic">
             <summary>Listen and loop</summary>
@@ -643,6 +665,10 @@ export function Help() {
                     <kbd>O</kbd>
                   </dt>
                   <dd>outline: the statements, and where each lands</dd>
+                  <dt>
+                    <kbd>N</kbd> <kbd>⇧N</kbd> <kbd>⌥N</kbd>
+                  </dt>
+                  <dd>notes here · how it is played · notes on / off</dd>
                   <dt>
                     <kbd>[ ]</kbd>
                   </dt>

@@ -1,5 +1,5 @@
-import { buildGrid, clamp, EPS, floorPulse, isSpace, nearestPulse, totalLevels } from '../engine';
-import type { Doc, Grid, Item } from '../engine';
+import { buildGrid, clamp, EPS, floorPulse, isSpace, nearestPulse, staffOver, totalLevels } from '../engine';
+import type { Doc, Grid, Item, NotesMode } from '../engine';
 import { rowLayout } from './rows';
 
 /** Layout constants (CSS pixels). */
@@ -55,6 +55,13 @@ export interface Geo {
   tops: number[];
   /** Space under every row's band for totals (0 when the piece has none). */
   under: number;
+  /**
+   * Per row: the staff of the notation layer right under its band (`STAFF_H`, or 0 in a row
+   * without notes: a row is taller only where it has notes).
+   */
+  staff: number[];
+  /** How notes are shown (the device's view): where set, everywhere, or not at all. */
+  notes: NotesMode;
   /** Each total's stacking level (0 = right under the band), index by index. */
   totalLevels: number[];
   grid: Grid;
@@ -62,6 +69,9 @@ export interface Geo {
 
 /** Bottom of the band, from the top of a row's number line. */
 const BAND_END = L.numH + L.gap1 + L.tileH + L.bandGap + L.bandH;
+
+/** Height of the staff of the notation layer under a row's band (where it has notes). */
+export const STAFF_H = 62;
 
 /** Height of one level of totals under the band. */
 export const TOTAL_H = 18;
@@ -91,6 +101,8 @@ export function geometry(
   fit = false,
   /** More brackets to hang under the band with the totals (the outline: beats). */
   extra: readonly { a: number; b: number }[] = [],
+  /** How notes are shown (the notation layer); rows with notes get a staff under the band. */
+  notes: NotesMode = 'off',
 ): Geo {
   const B = doc.meter.beatsPerCycle;
   const rows: Row[] = rowLayout(doc.meter, perRow).map((r) => ({
@@ -119,8 +131,9 @@ export function geometry(
     while (r + 1 < rows.length && rows[r + 1]!.b0 <= t + EPS) r++;
     names[r] = NAMES_H;
   });
+  const staff = rows.map((r) => (staffOver(doc, notes, r.b0, r.b0 + r.nb) ? STAFF_H : 0));
   const tops: number[] = [L.top];
-  for (let r = 0; r < rows.length; r++) tops.push(tops[r]! + stride + names[r]!);
+  for (let r = 0; r < rows.length; r++) tops.push(tops[r]! + stride + names[r]! + staff[r]!);
   return {
     w: width,
     // room under the last row for the knobs of a caret or a range
@@ -134,6 +147,8 @@ export function geometry(
     names,
     tops,
     under,
+    staff,
+    notes,
     totalLevels: totalLv,
     grid: buildGrid(doc.meter),
   };
@@ -177,7 +192,7 @@ export function xOf(g: Geo, t: number): { x: number; r: number } {
   return { x: L.margin + (t - g.rows[r]!.b0) * g.rows[r]!.bw, r };
 }
 
-export type Zone = 'lane' | 'tiles' | 'totals';
+export type Zone = 'lane' | 'tiles' | 'totals' | 'staff';
 
 export interface Hit {
   r: number;
@@ -211,9 +226,13 @@ export function hit(g: Geo, x: number, y: number): Hit {
     zone:
       ry < L.numH + L.gap1 + L.tileH + 2
         ? 'tiles'
-        : g.under && ry >= BAND_END && ry < BAND_END + g.under
-          ? 'totals'
-          : 'lane',
+        : g.staff[r] && ry >= BAND_END && ry < BAND_END + g.staff[r]!
+          ? 'staff'
+          : g.under &&
+              ry >= BAND_END + g.staff[r]! &&
+              ry < BAND_END + g.staff[r]! + g.under
+            ? 'totals'
+            : 'lane',
     beat,
     outside: raw > row.nb + 0.15,
   };
@@ -391,7 +410,9 @@ export function hitTrimGrip(
 }
 
 /** Top of the totals under a row's band (level 0); level n is TOTAL_H × n lower. */
-export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + 2;
+export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + g.staff[r]! + 2;
+/** Top of a row's staff (right under its band). */
+export const staffY = (g: Geo, r: number) => rowTop(g, r) + BAND_END;
 
 /** The total whose bracket is under the pointer (index into meter.totals), or -1. */
 export function totalAt(g: Geo, doc: Doc, x: number, y: number): number {

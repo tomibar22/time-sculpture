@@ -60,6 +60,15 @@ export const OutlineIcon = () => (
     <path d="M3 12v4h5v-4M10 12v4h5v-4M17 12v4h4v-4" />
   </svg>
 );
+/** A beamed pair of notes: the notes under the tiles (the notation layer). */
+export const NotesIcon = () => (
+  <svg {...base}>
+    <ellipse cx="7" cy="17" rx="2.6" ry="2" fill="currentColor" />
+    <ellipse cx="17" cy="15" rx="2.6" ry="2" fill="currentColor" />
+    <path d="M9.4 17V6l10-2v11" />
+    <path d="M9.4 9l10-2" />
+  </svg>
+);
 /** A screen on a stand: the stage (a clean view for filming). */
 export const StageIcon = () => (
   <svg {...base}>

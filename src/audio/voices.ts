@@ -78,7 +78,15 @@ function woodblock(t: number, f: number, gain: number): void {
  * the stroke is the breath of the skin (noise). `seconds` is how long the group lasts: long
  * groups ring a little longer.
  */
-export function playGroup(t: number, n: number, seconds = 0.3, level = 1, accent = false): void {
+export function playGroup(
+  t: number,
+  n: number,
+  seconds = 0.3,
+  level = 1,
+  accent = false,
+  /** The low drum (the notation layer): the same stroke, deeper and more open. */
+  low = false,
+): void {
   level *= vol('drum');
   if (level <= 0) return;
   if (accent) {
@@ -88,7 +96,8 @@ export function playGroup(t: number, n: number, seconds = 0.3, level = 1, accent
     noise(t, 240, 1.2, 0.12 * level, 0.18);
   }
   // 0 for a group of 1 … 1 for 16 and longer; the small sizes (the common ones) are spread widest
-  const x = Math.log(Math.min(16, Math.max(1, n))) / Math.log(16);
+  const x0 = Math.log(Math.min(16, Math.max(1, n))) / Math.log(16);
+  const x = low ? 0.62 + 0.38 * x0 : x0;
   const f = 290 * Math.pow(78 / 290, x);
   const ring = Math.min(0.5, Math.max(0.09, seconds * 0.6)) * (0.45 + 0.75 * x);
   // the skin: a tone that drops as it sounds, with two membrane overtones that die quickly
@@ -113,6 +122,11 @@ export const ui = {
     const t = now();
     // writing a group plays its stroke, a little softer than in playback
     if (t >= 0) playGroup(t, n, 0.3, 0.6);
+  },
+  /** A stroke whose drum was just changed: heard on that drum. */
+  stroke(n: number, low: boolean) {
+    const t = now();
+    if (t >= 0) playGroup(t, n, 0.3, 0.6, false, low);
   },
   lift() {},
   drop() {},

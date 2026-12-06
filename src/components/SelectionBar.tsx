@@ -48,6 +48,7 @@ import { openFill } from '../state/fill';
 import { chordTarget, openChord } from '../state/chords';
 import { hasOwnColor, openColor, randomColor, resetColor } from '../state/tileColors';
 import { toggleAccent } from '../state/accents';
+import { notesRegion, notesShownOver, openNotes, toggleNotesOver } from '../state/notation';
 import { cancelSwap, swapNow, swapStep } from '../state/swap';
 import { useDocStore, useUiStore } from '../state/store';
 import { ChevronIcon, CloseIcon, TrashIcon } from './Icons';
@@ -185,6 +186,7 @@ export function SelectionBar() {
             Accent
           </button>
         )}
+        {sel.some((x) => x.kind === 'sound') && <NotesButton />}
         <MoreToggle />
         {more && (
           <>
@@ -196,6 +198,15 @@ export function SelectionBar() {
                 onClick={() => openChord()}
               >
                 Chord…
+              </button>
+            )}
+            {sel.some((x) => x.kind === 'sound') && (
+              <button
+                type="button"
+                title="How the tile is played inside, and on which drum (⇧N)"
+                onClick={openNotes}
+              >
+                Played as…
               </button>
             )}
             {sel.some((x) => x.kind === 'sound') && (
@@ -497,6 +508,7 @@ function CaretBar() {
               <SectionEndButton />
               <TotalButton />
               <MuteButton />
+              <NotesButton />
               <button
                 type="button"
                 title="Subdivision of the beats in the range"
@@ -847,6 +859,25 @@ function TotalButton({ disabled = false }: { disabled?: boolean }) {
       onClick={() => toggleTotalOver(selectedRegion())}
     >
       {has ? 'Remove total' : 'Total'}
+    </button>
+  );
+}
+
+/** Show the notes under the selection (the notation layer), or hide them there (N). */
+function NotesButton() {
+  useDocStore((s) => s.version);
+  useUiStore((s) => s.range);
+  useUiStore((s) => s.selection);
+  useUiStore((s) => s.notes);
+  const on = notesShownOver(notesRegion());
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title="Notes under it: how each tile is played, on which drum (N)"
+      onClick={() => toggleNotesOver()}
+    >
+      Notes
     </button>
   );
 }

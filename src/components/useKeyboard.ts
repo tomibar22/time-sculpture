@@ -1,5 +1,6 @@
 import { toggleOutline } from '../state/outline';
 import { toggleAccent } from '../state/accents';
+import { openNotes, toggleNotesOver, toggleNotesView } from '../state/notation';
 import { useEffect } from 'react';
 import * as E from '../engine';
 import { togglePlayback } from '../audio/player';
@@ -267,6 +268,12 @@ export function useKeyboard() {
         return void (e.preventDefault(), openChord());
       if (k === 'e' && !mod && !e.altKey && !e.shiftKey)
         return void (e.preventDefault(), toggleAccent());
+      // the notation layer: N notes here, ⇧N how this tile is played, ⌥N the notes on / off
+      if (e.code === 'KeyN' && !mod) {
+        e.preventDefault();
+        if (e.altKey) return toggleNotesView();
+        return e.shiftKey ? openNotes() : toggleNotesOver();
+      }
       if (k === 'h' && !mod && !e.altKey)
         return void (e.preventDefault(), e.shiftKey ? resetColor() : randomColor());
       if (k === 'z') return void (e.preventDefault(), undo());

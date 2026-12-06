@@ -1,5 +1,5 @@
 import * as E from '../engine';
-import type { Doc } from '../engine';
+import type { Doc, NotesMode, StaffGuides } from '../engine';
 import { PRINT_PALETTE } from '../score/colors';
 import { drawScore } from '../score/draw';
 import { blockTop, geometry, L } from '../score/geometry';
@@ -30,6 +30,9 @@ export interface SheetInput {
   tempo: number;
   perRow: number;
   fitRows?: boolean;
+  /** The notation layer as the screen shows it (where set, everywhere, off). */
+  notes?: NotesMode;
+  staffGuides?: StaffGuides;
   /** A picture rather than a page: the first page only, cut off under the last row. */
   crop?: boolean;
 }
@@ -73,7 +76,7 @@ export async function renderSheet(input: SheetInput): Promise<HTMLCanvasElement[
   const P = PRINT_PALETTE;
   const contentW = PAGE.w - 2 * M.x;
   const scale = contentW / SCORE_W;
-  const g = geometry(SCORE_W, doc, input.perRow, input.fitRows);
+  const g = geometry(SCORE_W, doc, input.perRow, input.fitRows, [], input.notes ?? 'off');
   const footerY = PAGE.h - M.bottom + 22;
 
   const pages: HTMLCanvasElement[] = [];
@@ -139,6 +142,7 @@ export async function renderSheet(input: SheetInput): Promise<HTMLCanvasElement[
     activeGrip: null,
     noClear: true,
     noKnobs: true,
+    staffGuides: input.staffGuides ?? 'pulses',
   };
 
   let r = 0;

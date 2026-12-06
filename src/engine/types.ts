@@ -77,6 +77,16 @@ export interface Meter {
    */
   readonly mutes?: readonly Total[];
   /**
+   * Where the notes (the Western notation layer under the band) are shown, in [a, b) stretches
+   * (beats, on pulses; ascending, disjoint, merged like mutes). See engine/notation.ts.
+   */
+  readonly staves?: readonly Total[];
+  /**
+   * Where a long stroke is written tied at the beat lines instead of as one note (the default).
+   * Stretches like `staves`.
+   */
+  readonly tied?: readonly Total[];
+  /**
    * The main section's bars when they are not all alike: a pattern of bar sizes in beats that
    * goes round ("5 5 4"). Absent = every bar has `beatsPerCycle` beats. With a pattern the piece
    * is as long as its subdivision and `cycles` counts the bars (as with modulations).
@@ -152,6 +162,14 @@ export interface Doc {
    * tihai), by group id. Carried like chords by the store's commit (`carryAccents`).
    */
   readonly accents?: Readonly<Record<ItemId, true>>;
+  /**
+   * How a sounding group is played inside (the notation layer): its strokes in pulses, in order,
+   * adding up to the group's size; positive = the high drum, negative = the low one. A group
+   * without an entry is one high stroke of its size. Carried by the store's commit
+   * (`carryStrokes`: fitted when the group's size changes, shared out on a split, joined on a
+   * merge).
+   */
+  readonly strokes?: Readonly<Record<ItemId, readonly number[]>>;
 }
 
 export type FailReason =

@@ -80,9 +80,11 @@ export function run(result: OpResult, opts: RunOpts): boolean {
   // silences side by side become one stretch of empty time
   const joined = E.joinRests(result.doc);
   const next =
-    joined !== result.doc && (result.doc.chords || result.doc.colors || result.doc.accents)
+    joined !== result.doc &&
+    (result.doc.chords || result.doc.colors || result.doc.accents || result.doc.strokes)
       ? {
           ...joined,
+          ...(result.doc.strokes ? { strokes: result.doc.strokes } : {}),
           ...(result.doc.chords ? { chords: result.doc.chords } : {}),
           ...(result.doc.colors ? { colors: result.doc.colors } : {}),
           ...(result.doc.accents ? { accents: result.doc.accents } : {}),
@@ -351,10 +353,15 @@ export function duplicateSelection(): void {
       base.accents?.[from[i] ?? ''] ? [[id, true as const]] : [],
     ),
   );
+  const played = E.copyStrokes(
+    base,
+    r0.report.created.map((id, i) => [from[i] ?? '', id] as const),
+  ).strokes;
   const r = {
     ...r0,
     doc: {
       ...r0.doc,
+      ...(played && played !== base.strokes ? { strokes: played } : {}),
       ...(Object.keys(marks).length ? { accents: { ...(base.accents ?? {}), ...marks } } : {}),
       ...(Object.keys(copied).length ? { chords: { ...(base.chords ?? {}), ...copied } } : {}),
       ...(Object.keys(paints).length ? { colors: { ...(base.colors ?? {}), ...paints } } : {}),

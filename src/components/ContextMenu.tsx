@@ -1,3 +1,4 @@
+import { notesRegion, notesShownOver, openNotes, toggleNotesOver } from '../state/notation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import * as E from '../engine';
@@ -49,6 +50,7 @@ import { swapStep } from '../state/swap';
 import { useDocStore, useUiStore } from '../state/store';
 import type { ContextMenuState } from '../state/store';
 import { view } from '../score/view';
+import { rowOf } from '../score/geometry';
 import {
   ChevronIcon,
   CopyIcon,
@@ -217,6 +219,16 @@ function Menu({ menu }: { menu: ContextMenuState }) {
           run: () => toggleMuteOver(p),
         };
       })(),
+      (() => {
+        // the notes under the whole row this bar is in
+        const g = view.geo;
+        const row = g ? g.rows[rowOf(g, barStart)] : undefined;
+        const p = row ? { a: row.k0, b: row.k1 } : pulsesOfBars(bars.a, bars.b);
+        return {
+          label: notesShownOver(p) ? 'Hide the notes of this row' : 'Notes for this row',
+          run: () => toggleNotesOver(p),
+        };
+      })(),
       'sep',
       { label: 'Metre from here…', run: () => set({ meterDialog: { at: barStart } }) },
       { label: 'Bars in this row…', run: () => set({ rowDialog: { t: barStart } }) },
@@ -259,6 +271,12 @@ function Menu({ menu }: { menu: ContextMenuState }) {
               label: accentedHere() ? 'Take the accent away' : 'Accent (boom)',
               hint: 'E',
               run: toggleAccent,
+            },
+            { label: 'Played as… (inner strokes, drums)', hint: '⇧N', run: openNotes },
+            {
+              label: notesShownOver(notesRegion()) ? 'Hide the notes' : 'Show the notes',
+              hint: 'N',
+              run: () => toggleNotesOver(),
             },
             { label: 'Colour…', hint: '⌥H', run: openColor },
             { label: 'Random colour', hint: 'H', run: randomColor },
@@ -364,6 +382,11 @@ function Menu({ menu }: { menu: ContextMenuState }) {
         label: mutedOver(r) ? 'Let it sound again' : 'Mute (nothing sounds)',
         hint: 'U',
         run: () => toggleMuteOver(r),
+      },
+      {
+        label: notesShownOver(r) ? 'Hide the notes' : 'Show the notes',
+        hint: 'N',
+        run: () => toggleNotesOver(r),
       },
       {
         label: repeatedOver(r) ? 'Remove the repeat' : 'Repeat |: :|',

@@ -60,6 +60,7 @@ src/engine/        pure TS, no React/DOM. Fully unit + property tested.
   expanding.ts     expanding phrases: each the one before + a cell a step longer (study 7, Mani)
   longforms.ts     Land's long forms: korvai, tail, halving (kuraippu), chain, nested, gati
   outline.ts       outlineOf (statements of a passage), whereWords / isOnOne (where a pulse is)
+  notation.ts      the notation layer: strokes inside a group (drums), notes (valuesFor, notesOf)
   ops/edit.ts      text-editor ops: insertGroups, replaceGroups, resizeGroup(s), reverseGroups,
                    copyGroups, formatGroups / parseGroups ("3 (2) 4"), trimEdge
 src/state/         Zustand store: document (undo/redo) + ui; actions.ts, editing.ts (caret)
@@ -1325,3 +1326,43 @@ Palani Subramania Pillai's tail korvai, Viswanathan's kuraippu, a compound mora.
 - Words: the panel is **Fill** ("Fill…" in the bars and menus, "Fill it…" in the state line); the
   Use bar's in-place button is **Variations**.
 
+
+### The notation layer (user request: Western notes under the tiles; engine/notation.ts)
+
+- **A tile stays one tile**; how it is played inside is `doc.strokes {groupId: number[]}`
+  (sizes adding up to n, negative = the low drum; absent = one high stroke `[n]`, never stored).
+  Fill, Land, Vary, the outline and every op see the tile; only drawing, the player and the file
+  read strokes. `setStrokes` refuses sums that do not add up; `flipStroke`, `setDrum`,
+  `strokePresets(n)`, `parseStrokes` / `formatStrokes` ("3 3L 3L").
+- **Strokes follow their group** (`carryStrokes`, wrapped around everything in the store's
+  `commit`, like chords): a resize fits them (`fitStrokes`: a small change goes to the last
+  stroke, a ratio ≥ 1.5 or ≤ 2/3 scales them all, so a subdivision change keeps the shape), a
+  split shares them out (`cutStrokes`), a merge joins them, a removed group takes them along;
+  copy / paste / Duplicate / Swap carry them (`GroupSpec.strokes`, `placeChords`, `copyStrokes`);
+  a range cut keeps its head's. `run()` keeps them past `joinRests`.
+- **Where notes show**: `meter.staves` (stretches in beats, ride in `Form` like mutes:
+  `toggleSpan(doc, 'staves' | 'tied' | 'mutes', a, b, on?)`, `spanCovers`, `spanAt`). The view is
+  a device pref `ui.notes` 'set' (default) | 'all' | 'off'; `ui.staffGuides` 'pulses' (default)
+  | 'beats' | 'none'. Overview never shows notes.
+- **The notes** (`notesOf(doc, mode)`): only eighths, quarters and halves, dotted or not; a pulse
+  is always an eighth, whatever the subdivision (proportional, no tuplets). `valuesFor(len)`
+  splits a stroke into the fewest, most even values, tied. A long stroke is one note; in a
+  `meter.tied` stretch it is cut at beat lines. Each head sits **on its pulse's tick**.
+- **Drawing** (score/staff.ts): `geometry(…, notes)` gives rows with notes a staff of
+  `STAFF_H` (62) under the band (`g.staff[r]`, `staffY`; totals / outline go under it). Two
+  lines (H / L), guides, beams within a beat and a row, natural stems, dots, accents, ties to the
+  row's end when a stroke wraps; a row whose pulses are < 7 px says "Zoom in to read the notes".
+  Notes sounding now are in the accent colour, selected ones in `--sel`. Printed in PDF / PNG.
+- **Sound follows sight**: the player plays a group's inner strokes (`strokeStarts`) only where
+  its notes are shown, low strokes deeper (`playGroup(…, low)`); plain groups sound as before;
+  not on the stage.
+- **UI** (state/notation.ts): N / "Notes" (tile bar; range bar's More; menus; the bar page:
+  "Notes for this row") shows or hides notes under a tile, selection or range; with the view Off
+  it comes back on; with Everywhere a toast says the choice is kept. ⇧N / "Played as…" opens
+  `NotesDialog` (presets, a strip whose strokes flip the drum, a typed field ≥ 16 px, "Tie it at
+  the beat lines", the piece's view / guides / ties folded, Previous / Next); editing strokes
+  shows that tile's notes. A tap on a note flips its drum; a tap on empty staff selects the tile
+  above; a drag sweeps a range. ⌥N / the ♪ button (`data-testid="notes-view"`, beside Outline)
+  turns the view on and off (on with nothing set = everywhere).
+- File: `FileGroup.strokes`, `notes` and `tiedNotes` (`{fromBeat, toBeat}`). e2e `notes.spec.ts`.
+  Not yet: strokes in MusicXML / MIDI.

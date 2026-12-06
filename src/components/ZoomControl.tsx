@@ -3,7 +3,8 @@ import { zoomLabel, zoomLevels } from '../score/rows';
 import { useDocStore, useUiStore } from '../state/store';
 import { toggleOverview, zoomStep } from '../state/zoom';
 import { toggleOutline } from '../state/outline';
-import { FitIcon, OutlineIcon } from './Icons';
+import { toggleNotesView } from '../state/notation';
+import { FitIcon, NotesIcon, OutlineIcon } from './Icons';
 
 /** − level + and ⤢ (everything): how much a score row holds. Pinch and ⌥ − = 0 do the same. */
 export function ZoomControl() {
@@ -48,6 +49,7 @@ export function ZoomControl() {
         <FitIcon />
       </button>
       <OutlineButton />
+      <NotesViewButton />
     </div>
   );
 }
@@ -66,6 +68,30 @@ function OutlineButton() {
       onClick={toggleOutline}
     >
       <OutlineIcon />
+    </button>
+  );
+}
+
+/** The notes under the tiles on and off (⌥N): where set, or everywhere when none is set. */
+function NotesViewButton() {
+  const mode = useUiStore((s) => s.notes);
+  return (
+    <button
+      type="button"
+      className="icon ghost"
+      aria-pressed={mode !== 'off'}
+      aria-label="Notes"
+      data-testid="notes-view"
+      title={
+        mode === 'off'
+          ? 'Notes (⌥N): show the notes under the tiles'
+          : mode === 'all'
+            ? 'Notes (⌥N): shown under every row. Tap to hide them.'
+            : 'Notes (⌥N): shown where they are set (N). Tap to hide them.'
+      }
+      onClick={toggleNotesView}
+    >
+      <NotesIcon />
     </button>
   );
 }

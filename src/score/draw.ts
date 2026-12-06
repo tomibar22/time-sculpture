@@ -10,7 +10,7 @@ import {
   passesLabel,
   startOf,
 } from '../engine';
-import type { ClickPattern, Doc, ItemId } from '../engine';
+import type { ClickPattern, Doc, ItemId, StaffGuides } from '../engine';
 import { inkFor, tileColor } from './colors';
 import type { Palette } from './colors';
 import {
@@ -31,6 +31,7 @@ import {
   xOf,
 } from './geometry';
 import type { Geo } from './geometry';
+import { drawStaff } from './staff';
 
 /** A bracket of the outline under the band (beats), with where it lands, if said. */
 export interface OutlineMark {
@@ -110,6 +111,8 @@ export interface DrawState {
    * B + phase of the cycle); `beats` / `ticks` are the two switches of the mix.
    */
   clicks?: { pat: ClickPattern; phase: number; beats: boolean; ticks: boolean } | null;
+  /** Guides in the notes' staff (the device's choice). */
+  staffGuides?: StaffGuides;
 }
 
 /** How long (in beats) a group's ring keeps the extra weight of its onset. */
@@ -874,6 +877,19 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     c.fillText(label, nx + 6, ny + 8);
   });
 
+  drawStaff(
+    c,
+    g,
+    {
+      doc,
+      selection: s.selection,
+      playhead: s.playhead,
+      reveal: s.reveal ?? null,
+      view: s.view ?? null,
+      guides: s.staffGuides ?? 'pulses',
+    },
+    P,
+  );
   drawTotals(c, g, doc, P, s.reveal ?? null);
   if (s.outline?.length) drawOutline(c, g, s.outline, (doc.meter.totals ?? []).length, P);
 
