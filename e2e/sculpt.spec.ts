@@ -22,11 +22,12 @@ test('keep a fill, breed from it, and fill from the next generation', async ({ p
   // on a phone the Shape fold closes by itself once the shape changes (an effect after the
   // click), so on a slow machine it may still look open for a moment: look again until it is shut
   const generation = page.getByRole('button', { name: /Generation 1/ });
+  // (the fold can shut again after it was looked at, so the check of the chip goes inside too)
   await expect(async () => {
     await fillFold(page, 'Shape');
     await expect(generation).toBeVisible({ timeout: 1000 });
+    await expect(generation).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
   }).toPass();
-  await expect(generation).toHaveAttribute('aria-pressed', 'true');
   await list.locator('.fill-main').first().click();
   await page.getByRole('button', { name: 'Use', exact: true }).click();
   await expect(page.getByTestId('status')).toContainText('Complete · lands on 1');
