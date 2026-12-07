@@ -32,6 +32,9 @@ const fifthsAt = (k: number) => {
 const caretK = () => {
   const s = ui();
   if (s.range) return s.range.a;
+  // tiles selected: writing begins where they begin (not at a caret left elsewhere)
+  const sel = s.selection.length ? selectedRegion() : null;
+  if (sel) return sel.a;
   if (s.caret !== null) return s.caret;
   // no caret: after the last note written
   const notes = E.melodyOf(doc().meter);

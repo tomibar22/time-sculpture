@@ -90,6 +90,41 @@ test('played as: built on the pad of sizes, a stroke at a time', async ({ page }
   await expectSeq(page, DEFAULT_SEQ); // still one tile of 3
 });
 
+test('played as: beside Notes, the drum starts high on each tile, every tile alike', async ({
+  page,
+}) => {
+  const s = await score(page);
+  await tap(page, at(s, P(3.5))); // the first 3 (four 3s in the piece)
+  const bar = page.getByRole('toolbar', { name: 'Selected groups' });
+  const played = bar.getByRole('button', { name: 'Played as…' });
+  await bar.getByRole('button', { name: 'Notes', exact: true }).click();
+  // beside Notes (and not twice, when More is open too)
+  await expect(played).toHaveCount(1);
+  await played.click();
+  const dialog = page.getByRole('dialog', { name: 'How it is played' });
+  const key = (n: number) => dialog.getByRole('button', { name: new RegExp(`^Stroke of ${n}\\b`) });
+  await dialog.getByRole('button', { name: 'Low', exact: true }).click();
+  await key(2).click();
+  await dialog.getByRole('button', { name: 'High', exact: true }).click();
+  await key(1).click();
+  await expect.poll(() => said(page)).toBe('2L 1');
+  await dialog.getByRole('button', { name: 'Every 3 like this (3 more)' }).click();
+  await expect(dialog.getByRole('button', { name: /^Every 3 like this/ })).toHaveCount(0);
+  // the next 3 is played so already; the switch is back on High
+  await dialog.getByRole('button', { name: 'Next ›' }).click();
+  await expect.poll(() => said(page)).toBe('2L 1');
+  await expect(dialog.getByRole('button', { name: 'High', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expectSeq(page, DEFAULT_SEQ);
+  // one step takes the other three back (the second 3, still selected, is one stroke again)
+  await page.keyboard.press('ControlOrMeta+KeyZ');
+  await page.keyboard.press('Shift+KeyN');
+  await expect.poll(() => said(page)).toBe('3');
+});
+
 test('the ♪ button shows the notes everywhere when none is set, and hides them', async ({
   page,
 }) => {

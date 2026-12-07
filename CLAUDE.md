@@ -677,7 +677,7 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   ⌥←/→ trim end · ⌥⇧←/→ trim start · B brush · Enter line break · P phrase mark · T modulate ·
   [ ] repeat signs · V ending · +/− on an end sign: times · F stage · G total · ⇧P name mark ·
   H random tile colour · ⇧H its size's colour · E accent.
-- Toasts for anything non-obvious, with Undo: a small pill (0.8rem), 1.5 s, or 3 s with a button
+- Toasts for anything non-obvious, with Undo (the words stay while the pill fades out): a small pill (0.8rem), 1.5 s, or 3 s with a button
   (user request: they were too big and stayed too long); the button keeps a ≥ 44 px hit area. aria-live announcements. Touch targets ≥ 44 px.
 - Pointer Events; `touch-action: pan-y` on the canvas (a vertical swipe scrolls the page and
   cancels the gesture; sideways drags edit). Long-press 450 ms → multi-select.
@@ -1373,12 +1373,15 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   it comes back on; with Everywhere a toast says the choice is kept. ⇧N / "Played as…" opens
   `NotesDialog` (presets, a strip whose strokes flip the drum, a pad of sizes 1–min(n, 16) + ⌫ with a High | Low switch that
   builds the strokes anew (the strip shows the draft and "N to go"; used when it adds up; keys
-  1–9, L, ⌫; user request: tiles, not a typed "3 3L 3L"; `parseStrokes` stays in the engine), "Tie it at
+  1–9, L, ⌫; user request: tiles, not a typed "3 3L 3L"; `parseStrokes` stays in the engine; the
+  switch is back on High for each new tile), "Every 5 like this (N more)" (`strokesForAllLike`:
+  every other sound tile of that size, one undo step; `othersLike`), "Tie it at
   the bar line" (only when the tile crosses one), "Tie it at the beat lines", the piece's view /
   guides / ties (One note | Tied at bars | Tied at beats: `setTiesEverywhere(TieMode)`,
   `tiesEverywhere()` null when mixed) folded, Previous / Next); the bar page of the menu has
   "Tie notes over its bar line" where notes show (`toggleBarTiesOver`); editing strokes
-  shows that tile's notes. A tap on a note flips its drum; a tap on empty staff selects the tile
+  shows that tile's notes. While a tile's notes show, "Played as…" stands beside Notes in the
+  tile bar (`PlayedAsButton`; under More otherwise). Review: docs/UX-notation-round3.md. A tap on a note flips its drum; a tap on empty staff selects the tile
   above; a drag sweeps a range. ⌥N / the ♪ button (`data-testid="notes-view"`, beside Outline)
   turns the view on and off (on with nothing set = everywhere).
 - File: `FileGroup.strokes`, `notes`, `tiedNotes`, `barTiedNotes` (`{fromBeat, toBeat}`). e2e
@@ -1418,7 +1421,7 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   (geometry.ts), never `L.margin + (t - b0) * bw`; `row.bw` is then only the scale between knots.
 - **Writing** (state/melody.ts, components/melodyKeys.ts, PitchPad.tsx, KeyDialog.tsx): W (or
   "Write notes" in the bars) toggles `ui.melodyInput` (adds the staff if needed, closes the
-  ratios row); A–G nearest pitch in the key, ↑↓ step, ⇧ semitone, ⌘ octave, ⌥↑↓ the note just
+  ratios row; with tiles selected, writing begins where they begin: `caretK`); A–G nearest pitch in the key, ↑↓ step, ⇧ semitone, ⌘ octave, ⌥↑↓ the note just
   written, ↑↓ with a range move its notes (transposing), − = 0 signs (also typed before the
   letter), digits write n pulses and move the caret, Q chord (`ui.melodyChord`), "," rest,
   ⌫ back, ⇧L clef, ⇧K key dialog, W / Esc stop. Handled in useKeyboard before F (stage) and

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { DEFAULT_SEQ, expectSeq, ready, score, showPad, tap } from './helpers';
+import { DEFAULT_SEQ, P, at, expectSeq, ready, score, showPad, tap } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -50,6 +50,14 @@ test('writing a melody by keys: letters, signs, digits, chords, moves, erase', a
   // W stops: digits write tiles again
   await page.keyboard.press('KeyW');
   await expect(page.getByRole('group', { name: 'Pitch pad' })).toBeHidden();
+});
+
+test('Write notes with a tile selected begins at the tile', async ({ page }) => {
+  const s = await score(page);
+  await tap(page, at(s, P(3.5))); // the 3 that begins at pulse 2
+  await page.keyboard.press('KeyW');
+  for (const k of ['c', '2']) await page.keyboard.press(k);
+  await expect(melody(page)).toHaveText('Melody: (2) C5:2');
 });
 
 test('writing a melody by touch: the pitch pad and the number pad', async ({ page }) => {

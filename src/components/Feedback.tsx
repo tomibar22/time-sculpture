@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { undo } from '../state/actions';
 import { useDocStore, useUiStore } from '../state/store';
 
@@ -8,6 +8,9 @@ export function ToastHost() {
   const set = useUiStore((s) => s.set);
   const canUndo = toast?.undoVersion !== undefined && toast.undoVersion === version;
   const hasAction = canUndo || !!toast?.action;
+  // the words stay while the pill fades out (cleared at once, a blank pill was left to fade)
+  const last = useRef('');
+  if (toast) last.current = toast.message;
 
   useEffect(() => {
     if (!toast) return;
@@ -27,7 +30,13 @@ export function ToastHost() {
       aria-live="polite"
       data-testid="toast"
     >
-      <span>{toast?.message}</span>
+      {toast ? (
+        <span key="now">{toast.message}</span>
+      ) : (
+        <span key="was" aria-hidden="true">
+          {last.current}
+        </span>
+      )}
       {toast && canUndo && (
         <button
           type="button"

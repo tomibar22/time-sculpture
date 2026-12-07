@@ -11,6 +11,8 @@ import {
   tiesEverywhere,
   toggleBarTiesOver,
   neighbourTile,
+  othersLike,
+  strokesForAllLike,
   setNotesMode,
   setTiesEverywhere,
   tiedOver,
@@ -73,6 +75,8 @@ export function NotesDialog() {
     setDraft(null);
     setRefused(null);
   }, [id, said]);
+  // a new tile starts on the high drum (it stayed on Low from the tile before; user review)
+  useEffect(() => setLow(false), [id]);
 
   // the tile went away (removed, undone): the dialog closes
   useEffect(() => {
@@ -138,6 +142,7 @@ export function NotesDialog() {
     applyStrokes(id, s, 'drum');
   };
   const shownStrokes = draft ?? strokes;
+  const others = id ? othersLike(id, strokes) : [];
   const sizes = Array.from({ length: Math.min(n, 16) }, (_, i) => i + 1);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -252,6 +257,12 @@ export function NotesDialog() {
               ? `${room} to go. It is used when it adds up to ${n}.`
               : 'Tap sizes to build it anew, a stroke at a time (keys 1–9, L for the drum).')}
         </p>
+
+        {id && others.length > 0 && !draft && (
+          <button type="button" className="notes-all-like" onClick={() => strokesForAllLike(id)}>
+            Every {n} like this ({others.length} more)
+          </button>
+        )}
 
         {crosses && !tied && (
           <label className="opt">

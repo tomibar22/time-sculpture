@@ -58,7 +58,9 @@ export function toggleNotesOver(region: { a: number; b: number } | null = notesR
       if (r.report.ok) commit(r.doc, 'show notes');
     }
     announce('Notes shown');
-    return void toast('Notes shown again', { action: { label: 'Hide all', run: () => setNotesMode('off') } });
+    return void toast('Notes shown again', {
+      action: { label: 'Hide all', run: () => setNotesMode('off') },
+    });
   }
   const r = E.toggleSpan(d, 'staves', region.a, region.b, !covered);
   if (!r.report.ok) return void sfx.nope();
@@ -184,6 +186,34 @@ export function applyStrokes(id: ItemId, strokes: readonly number[], label = 'st
   next = withNotesShown(next, id);
   commit(next, label);
   return true;
+}
+
+/** The other sound tiles of `n` pulses not yet played like `strokes`. */
+export function othersLike(id: ItemId, strokes: readonly number[]): ItemId[] {
+  const d = doc();
+  const n = d.items.find((x) => x.id === id)?.n;
+  const said = strokes.join(' ');
+  return d.items
+    .filter((x) => x.kind === 'sound' && x.id !== id && x.n === n)
+    .filter((x) => E.strokesOf(d, x.id).join(' ') !== said)
+    .map((x) => x.id);
+}
+
+/**
+ * Every other tile of the same size played like this one (user review: a phrase says its cells
+ * again and again, 5 5 5, and each had to be built anew). One step to undo; their notes show.
+ */
+export function strokesForAllLike(id: ItemId): number {
+  const strokes = E.strokesOf(doc(), id);
+  const ids = othersLike(id, strokes);
+  if (!ids.length) return 0;
+  let d = doc();
+  for (const x of ids) {
+    d = E.setStrokes(d, x, strokes);
+    d = withNotesShown(d, x);
+  }
+  commit(d, 'strokes');
+  return ids.length;
 }
 
 /** The document with the notes of this group shown (when they are not), in the same step. */

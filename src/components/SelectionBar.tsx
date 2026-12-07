@@ -188,6 +188,7 @@ export function SelectionBar() {
           </button>
         )}
         {sel.some((x) => x.kind === 'sound') && <NotesButton />}
+        {sel.some((x) => x.kind === 'sound') && <PlayedAsButton />}
         <WriteNotesButton />
         <MoreToggle />
         {more && (
@@ -202,7 +203,7 @@ export function SelectionBar() {
                 Chord…
               </button>
             )}
-            {sel.some((x) => x.kind === 'sound') && (
+            {sel.some((x) => x.kind === 'sound') && !notesShownOver(notesRegion()) && (
               <button
                 type="button"
                 title="How the tile is played inside, and on which drum (⇧N)"
@@ -884,6 +885,26 @@ function NotesButton() {
       onClick={() => toggleNotesOver()}
     >
       Notes
+    </button>
+  );
+}
+
+/**
+ * Played as… beside Notes while the tile's notes show (user review: on a phone it was only
+ * under More, so the strokes were hard to find just when the notes asked for them).
+ */
+function PlayedAsButton() {
+  useDocStore((s) => s.version);
+  useUiStore((s) => s.selection);
+  useUiStore((s) => s.notes);
+  if (!notesShownOver(notesRegion())) return null;
+  return (
+    <button
+      type="button"
+      title="How the tile is played inside, and on which drum (⇧N)"
+      onClick={openNotes}
+    >
+      Played as…
     </button>
   );
 }
