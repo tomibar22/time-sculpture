@@ -208,6 +208,7 @@ export function Score() {
       outline ?? [],
       s.overview ? 'off' : s.notes,
       s.overview ? 'off' : s.melody,
+      s.notesReal,
     );
     geo.current = g;
     view.geo = g;

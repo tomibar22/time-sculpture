@@ -110,7 +110,7 @@ export interface Geo {
   mel: number[];
   /** How the melody's staff is shown (the device's view). */
   melody: NotesMode;
-  /** The drum notes take real values (there is a melody in sight: `realValues`). */
+  /** The drum notes take real values (chosen, or a melody in sight: `realValues`). */
   real: boolean;
   /** Each total's stacking level (0 = right under the band), index by index. */
   totalLevels: number[];
@@ -160,6 +160,8 @@ export function geometry(
   notes: NotesMode = 'off',
   /** How the melody's staff is shown; rows with it get room for clefs, keys and accidentals. */
   melody: NotesMode = 'off',
+  /** Standard note values for the drums, chosen (`ui.notesReal`; a melody also brings them). */
+  real = false,
 ): Geo {
   const B = doc.meter.beatsPerCycle;
   const rows: Row[] = rowLayout(doc.meter, perRow).map((r) => ({
@@ -192,7 +194,7 @@ export function geometry(
   const grid = buildGrid(doc.meter);
   const mel = rows.map((r) => (melodySpans(doc, melody, r.b0, r.b0 + r.nb).length ? MEL_H : 0));
   if (mel.some((h) => h) || staff.some((h) => h))
-    spaceRows(doc, grid, rows, mel, melody, staff, notes);
+    spaceRows(doc, grid, rows, mel, melody, staff, notes, real);
   const tops: number[] = [L.top];
   for (let r = 0; r < rows.length; r++)
     tops.push(tops[r]! + stride + names[r]! + staff[r]! + mel[r]!);
@@ -213,7 +215,7 @@ export function geometry(
     notes,
     mel,
     melody,
-    real: realValues(doc, melody),
+    real: realValues(doc, melody, real),
     totalLevels: totalLv,
     grid,
   };
@@ -228,11 +230,12 @@ function spaceRows(
   mode: NotesMode,
   staff: number[],
   drumMode: NotesMode,
+  real: boolean,
 ) {
   const pieces = mel.some((h) => h) ? staffNotes(doc) : [];
   const flagged = flaggedOf(pieces);
   const drums = staff.some((h) => h)
-    ? drumOnsets(notesOf(doc, drumMode, realValues(doc, mode)))
+    ? drumOnsets(notesOf(doc, drumMode, realValues(doc, mode, real)))
     : [];
   const { times } = grid;
   const pulse = (t: number) => nearestPulse(grid, t);
@@ -294,9 +297,14 @@ export function drumOnsets(notes: readonly Note[]): Onset[] {
     if (n.dotted) right = Math.max(right, 11.5);
     // a lone eighth's flag (more flags hang lower, not wider)
     if (n.vt >= 1 && !beamed) right = Math.max(right, 13);
+    // knots are whole pulses: a note in the middle of one (a half-pulse stroke) asks its pulse
+    // for room for two heads
+    const k = Math.floor(n.k + 1e-9);
+    const mid = n.k - k > 1e-9;
+    if (mid) right = 2 * DRUM_HEAD + 4 + right;
     const last = out[out.length - 1];
-    if (last && last.k === n.k) last.right = Math.max(last.right, right);
-    else out.push({ k: n.k, left: DRUM_HEAD, right });
+    if (last && last.k === k) last.right = Math.max(last.right, right);
+    else out.push({ k, left: DRUM_HEAD, right });
   });
   return out;
 }

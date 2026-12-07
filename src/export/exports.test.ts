@@ -156,6 +156,18 @@ describe('MusicXML export', () => {
     );
     expect(ms[1]!.querySelector('barline')).toBeNull();
   });
+  it('writes half-pulse strokes as values half as long (a beat counted in half pulses)', () => {
+    // 2 beats of 2: a 1 played ½ ½ (two sixteenths), then 3
+    let doc = docFrom(makeMeter(2, 1, 2), [1, 3, '|']);
+    doc = E.setStrokes(doc, 'g1', [0.5, 0.5]);
+    const d = parse(musicXml(doc, 'H', 72));
+    const notes = [...d.querySelectorAll('measure')[0]!.querySelectorAll('note')];
+    expect(notes.reduce((a, n) => a + num(n, 'duration'), 0)).toBe(2 * 1680);
+    expect(notes.slice(0, 2).map((n) => n.querySelector('type')?.textContent)).toEqual([
+      '16th',
+      '16th',
+    ]);
+  });
   it('writes bars whose notes add up, with ties across beats and tuplets', () => {
     // 3 beats, subdivisions 4 3 5: a group of 5 crosses from beat 1 into the triplet
     const doc = docFrom(makeMeter(3, 1, [4, 3, 5]), [5, 2, [1], '|', 4]);
@@ -164,7 +176,7 @@ describe('MusicXML export', () => {
     const ms = [...d.querySelectorAll('measure')];
     expect(ms).toHaveLength(1);
     const notes = [...ms[0]!.querySelectorAll('note')];
-    expect(notes.reduce((a, n) => a + num(n, 'duration'), 0)).toBe(3 * 840);
+    expect(notes.reduce((a, n) => a + num(n, 'duration'), 0)).toBe(3 * 1680);
     // 5 = a whole beat (quarter) tied to one triplet eighth
     expect(notes[0]!.querySelector('type')?.textContent).toBe('quarter');
     expect(notes[0]!.querySelector('tie')?.getAttribute('type')).toBe('start');
@@ -173,7 +185,7 @@ describe('MusicXML export', () => {
     expect(notes[1]!.querySelector('tuplet')?.getAttribute('type')).toBe('start');
     // the group of 2 fills the rest of the triplet as a quarter in it
     expect(notes[2]!.querySelector('type')?.textContent).toBe('quarter');
-    expect(num(notes[2]!, 'duration')).toBe(560);
+    expect(num(notes[2]!, 'duration')).toBe(1120);
     // the silence of 1 is a rest in the quintuplet, then the group of 4
     expect(notes[3]!.querySelector('rest')).not.toBeNull();
     expect(notes[3]!.querySelector('actual-notes')?.textContent).toBe('5');
@@ -223,7 +235,7 @@ describe('MusicXML export', () => {
           expect(ms).toHaveLength(bars);
           for (const m of ms) {
             const notes = [...m.querySelectorAll('note')];
-            expect(notes.reduce((a, n) => a + num(n, 'duration'), 0)).toBe(beats * 840);
+            expect(notes.reduce((a, n) => a + num(n, 'duration'), 0)).toBe(beats * 1680);
             for (const n of notes) expect(n.querySelector('type')?.textContent).toBeTruthy();
           }
           // ties come in pairs: every start is followed by a stop on the next note
@@ -281,7 +293,7 @@ describe('MusicXML export', () => {
           const sum = [...m.querySelectorAll('note')]
             .filter((n) => !n.querySelector('chord'))
             .reduce((a, n) => a + num(n, 'duration'), 0);
-          expect(sum).toBe(4 * 840);
+          expect(sum).toBe(4 * 1680);
         }
     });
 

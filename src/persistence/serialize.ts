@@ -14,7 +14,15 @@ import {
   withRowSizes,
 } from '../engine';
 import type { Doc, Item, Meter } from '../engine';
-import { hasForm, isPitchName, isPlainStrokes, playOrder, refitForm, strokesOf } from '../engine';
+import {
+  hasForm,
+  isPitchName,
+  isPlainStrokes,
+  isStrokeSize,
+  playOrder,
+  refitForm,
+  strokesOf,
+} from '../engine';
 import { SPACE_ID } from '../engine';
 
 /**
@@ -399,7 +407,7 @@ export function fromSaved(raw: unknown): Parsed {
       const n = Number(x?.pulses);
       if (
         st.length &&
-        st.every((v) => Number.isInteger(v) && v !== 0) &&
+        st.every(isStrokeSize) &&
         st.reduce((a, v) => a + Math.abs(v), 0) === n &&
         !isPlainStrokes(st)
       )

@@ -285,10 +285,10 @@ export function Help() {
               <b>⇧N</b> or <b>Played as…</b> says how a tile is played inside: a 9 as 3 3 3, or 4 5,
               and on which drum (high or low). A tap on a stroke, or on a note in the staff, moves
               it to the other drum; or build it anew on the sizes under it, a stroke at a time, High
-              or Low (keys 1–9, L, ⌫), and it is used as soon as it adds up.{' '}
-              <b>Every 5 like this</b> plays the other tiles of that size the same way. The tile
-              stays one tile of 9 for Fill, Land, Vary and the outline; Play plays its strokes where
-              the notes are shown.
+              or Low (keys 1–9, L, ⌫), and it is used as soon as it adds up. <b>½</b> (key <b>.</b>)
+              is half a pulse: two of them split an eighth into sixteenths. <b>Every 5 like this</b>{' '}
+              plays the other tiles of that size the same way. The tile stays one tile of 9 for
+              Fill, Land, Vary and the outline; Play plays its strokes where the notes are shown.
             </p>
             <p>
               A long stroke is one note, like its tile, even over a bar line. To tie it at the bar

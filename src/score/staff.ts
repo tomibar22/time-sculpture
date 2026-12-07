@@ -5,7 +5,7 @@
  * only eighths, quarters and halves, dotted or not; with one, real values (sixteenths, tuplets
  * with their number, wholes). Eighths and shorter in one tile are beamed.
  */
-import { barMap, notesOf } from '../engine';
+import { barMap, notesOf, pulseTime } from '../engine';
 import type { Doc, ItemId, Note, StaffGuides } from '../engine';
 import type { Palette } from './colors';
 import { drumJoined, L, rowEndX, rowOf, rowX, staffY, STAFF_H } from './geometry';
@@ -48,7 +48,7 @@ export function noteSpots(g: Geo, doc: Doc): NoteSpot[] {
   const { times } = g.grid;
   const out: NoteSpot[] = [];
   for (const note of notesOf(doc, g.notes, g.real)) {
-    const t = times[note.k]!;
+    const t = pulseTime(times, note.k);
     const r = rowOf(g, t);
     if (!g.staff[r] || !readable(g, r)) continue;
     const row = g.rows[r]!;
@@ -154,7 +154,9 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
   const spots = noteSpots(g, doc).filter(
     (p) =>
       seen(p.r) &&
-      (!s.reveal || (times[p.note.k]! >= s.reveal.a - EPS && times[p.note.k]! < s.reveal.b - EPS)),
+      (!s.reveal ||
+        (pulseTime(times, p.note.k) >= s.reveal.a - EPS &&
+          pulseTime(times, p.note.k) < s.reveal.b - EPS)),
   );
   const stemX = (p: NoteSpot) => p.x + 4.4;
   const tops = new Map<NoteSpot, number>();
@@ -169,8 +171,8 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
     else groups.push([p]);
   });
   const ink = (p: NoteSpot) => {
-    const t0 = times[p.note.k]!;
-    const t1 = times[p.note.k + p.note.len]!;
+    const t0 = pulseTime(times, p.note.k);
+    const t1 = pulseTime(times, p.note.k + p.note.len);
     if (s.playhead !== null && s.playhead >= t0 - EPS && s.playhead < t1 - EPS) return P.accent;
     return s.selection.has(p.note.id) ? P.sel : P.fg;
   };

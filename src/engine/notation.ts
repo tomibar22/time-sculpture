@@ -36,8 +36,22 @@ export const isDotted = (v: number) => v === 3 || v === 6;
 
 const sumAbs = (s: readonly number[]) => s.reduce((a, v) => a + Math.abs(v), 0);
 
+/** A stroke is whole pulses, or halves (user request: an eighth split into two sixteenths). */
+export const isStrokeSize = (v: number) => v !== 0 && Number.isInteger(v * 2);
+
 const validFor = (s: readonly number[] | undefined, n: number): s is readonly number[] =>
-  !!s && s.length > 0 && s.every((v) => Number.isInteger(v) && v !== 0) && sumAbs(s) === n;
+  !!s && s.length > 0 && s.every(isStrokeSize) && sumAbs(s) === n;
+
+/** Has this stroke list a half pulse in it? */
+export const hasHalves = (s: readonly number[]) => s.some((v) => !Number.isInteger(v));
+
+/** The time (beats) of a pulse position that may fall in the middle of a pulse. */
+export function pulseTime(times: readonly number[], p: number): number {
+  const k = Math.floor(p + 1e-9);
+  const f = p - k;
+  if (f < 1e-9 || k + 1 >= times.length) return times[Math.min(k, times.length - 1)]!;
+  return times[k]! + f * (times[k + 1]! - times[k]!);
+}
 
 /** One high stroke the length of the group: the default, never stored. */
 export const isPlainStrokes = (s: readonly number[]) => s.length === 1 && s[0]! > 0;
@@ -107,15 +121,18 @@ export function fitStrokes(s: readonly number[], n: number): number[] {
   const ratio = n / old;
   if (out.length > 1 && (ratio >= 1.5 || ratio <= 2 / 3)) {
     // scale the boundaries, every stroke keeping at least a pulse
+    // (in halves when the strokes had halves)
+    const q = hasHalves(out) ? 2 : 1;
+    const unit = 1 / q;
     const bounds: number[] = [];
     let acc = 0;
-    for (const v of out) bounds.push(Math.round(((acc += Math.abs(v)) * n) / old));
+    for (const v of out) bounds.push(Math.round(((acc += Math.abs(v)) * n * q) / old) / q);
     const res: number[] = [];
     let prev = 0;
     out.forEach((v, i) => {
-      const end = i === out.length - 1 ? n : Math.min(bounds[i]!, n - (out.length - 1 - i));
-      const len = Math.max(1, end - prev);
-      if (prev + len <= n && len >= 1) res.push(v < 0 ? -len : len);
+      const end = i === out.length - 1 ? n : Math.min(bounds[i]!, n - (out.length - 1 - i) * unit);
+      const len = Math.max(unit, end - prev);
+      if (prev + len <= n && len >= unit) res.push(v < 0 ? -len : len);
       prev += len;
     });
     const total = sumAbs(res);
@@ -136,7 +153,7 @@ function fitEnd(s: number[], n: number): number[] {
   while (d < 0 && out.length) {
     const v = out[out.length - 1]!;
     const a = Math.abs(v);
-    if (a + d >= 1) {
+    if (a + d >= 0.5) {
       out[out.length - 1] = v < 0 ? -(a + d) : a + d;
       d = 0;
     } else {
@@ -238,7 +255,11 @@ export function carryStrokes(prev: Doc, next: Doc): Doc {
 
 /** "3 3L 3L": sizes, the low ones marked. */
 export const formatStrokes = (s: readonly number[]) =>
-  s.map((v) => (v < 0 ? `${-v}L` : `${v}`)).join(' ');
+  s.map((v) => (v < 0 ? `${halfText(-v)}L` : halfText(v))).join(' ');
+
+/** A size in pulses, halves as "½" ("1½"). */
+export const halfText = (v: number) =>
+  Number.isInteger(v) ? String(v) : `${Math.floor(v) || ''}½`;
 
 /**
  * Read strokes typed as "3 3 3", "3+3+3", "4 5L", "3h 3l 3l" or "3 -3 -3" (L or minus = low).
@@ -252,11 +273,11 @@ export function parseStrokes(text: string, n?: number): number[] | null {
   if (!parts.length) return null;
   const out: number[] = [];
   for (const p of parts) {
-    const m = /^(-)?(\d{1,3})([hHlL])?$/.exec(p);
-    if (!m) return null;
-    const v = Number(m[2]);
+    const m = /^(-)?(\d{0,3})(½|\.5)?([hHlL])?$/.exec(p);
+    if (!m || (!m[2] && !m[3])) return null;
+    const v = Number(m[2] || 0) + (m[3] ? 0.5 : 0);
     if (!v) return null;
-    out.push(m[1] || /[lL]/.test(m[3] ?? '') ? -v : v);
+    out.push(m[1] || /[lL]/.test(m[4] ?? '') ? -v : v);
   }
   if (n !== undefined && sumAbs(out) !== n) return null;
   return out;
@@ -363,11 +384,12 @@ export function staffOver(doc: Doc, mode: NotesMode, a: number, b: number): bool
 const PLAIN_VT: Record<number, number> = { 1: 1, 2: 0, 3: 0, 4: -1, 6: -1 };
 
 /**
- * Do the drum notes take real values? When the piece has a melody and its staff is not hidden
- * (user's choice: then both staves count alike; without one a pulse stays an eighth).
+ * Do the drum notes take real values? When chosen (the switch `ui.notesReal`, user request), or
+ * when the piece has a melody and its staff is not hidden (then both staves count alike);
+ * otherwise a pulse stays an eighth.
  */
-export const realValues = (doc: Doc, melody: NotesMode) =>
-  melody !== 'off' && (doc.meter.melody?.length ?? 0) > 0;
+export const realValues = (doc: Doc, melody: NotesMode, chosen = false) =>
+  chosen || (melody !== 'off' && (doc.meter.melody?.length ?? 0) > 0);
 
 /**
  * The notes to draw (or export): every stroke whose onset is shown, as note values on its pulse.
@@ -380,7 +402,8 @@ export function notesOf(doc: Doc, mode: NotesMode, real = false): Note[] {
   if (mode === 'off') return [];
   const written = real ? writtenValues(doc.meter) : null;
   const g = buildGrid(doc.meter);
-  const beatOf = (k: number) => {
+  const beatOf = (p: number) => {
+    const k = Math.floor(p + 1e-9);
     let lo = 0;
     let hi = g.NB - 1;
     while (lo < hi) {
@@ -389,6 +412,22 @@ export function notesOf(doc: Doc, mode: NotesMode, real = false): Note[] {
       else hi = mid - 1;
     }
     return lo;
+  };
+  /** Values for [x0, x1) (pulse positions, halves allowed). */
+  const valuesOf = (x0: number, x1: number): Val[] => {
+    if (!written) return plainValues(x1 - x0);
+    // real: a half pulse is a value shorter than the pulse's own; whole pulses as written
+    const half = (k: number): Val => {
+      const v = written(k, k + 1, false)[0]!;
+      return { len: 0.5, vt: v.vt + 1, dotted: false, tuplet: v.tuplet };
+    };
+    const out: Val[] = [];
+    const c0 = Math.ceil(x0 - 1e-9);
+    const f1 = Math.floor(x1 + 1e-9);
+    if (c0 > x0 + 1e-9) out.push(half(Math.floor(x0)));
+    if (f1 > c0) out.push(...written(c0, f1, true));
+    if (x1 > f1 + 1e-9 && f1 >= c0) out.push(half(f1));
+    return out;
   };
   const out: Note[] = [];
   let s = 0;
@@ -402,26 +441,19 @@ export function notesOf(doc: Doc, mode: NotesMode, real = false): Note[] {
       const len = Math.abs(v);
       const k0 = a;
       a += len;
-      if (!notesShownAt(doc, mode, g.times[k0]!)) return;
+      if (!notesShownAt(doc, mode, pulseTime(g.times, k0))) return;
       const cuts = [k0];
-      if (spanAt(doc.meter, 'tied', g.times[k0]!))
+      const t0 = pulseTime(g.times, k0);
+      if (spanAt(doc.meter, 'tied', t0))
         for (let b = beatOf(k0) + 1; b < g.NB && g.pre[b]! < k0 + len; b++) cuts.push(g.pre[b]!);
-      else if (real || spanAt(doc.meter, 'barTied', g.times[k0]!))
+      else if (real || spanAt(doc.meter, 'barTied', t0))
         for (const b of barMap(doc.meter).barStarts)
           if (g.pre[b]! > k0 && g.pre[b]! < k0 + len) cuts.push(g.pre[b]!);
       cuts.push(k0 + len);
       const notes: Note[] = [];
       for (let c = 0; c + 1 < cuts.length; c++) {
         let k = cuts[c]!;
-        const vals = written
-          ? written(cuts[c]!, cuts[c + 1]!, true)
-          : valuesFor(cuts[c + 1]! - cuts[c]!).map((val) => ({
-              len: val,
-              vt: PLAIN_VT[val] ?? 0,
-              dotted: isDotted(val),
-              tuplet: 0,
-            }));
-        for (const val of vals) {
+        for (const val of valuesOf(cuts[c]!, cuts[c + 1]!)) {
           notes.push({
             k,
             len: val.len,
@@ -446,6 +478,56 @@ export function notesOf(doc: Doc, mode: NotesMode, real = false): Note[] {
   return out;
 }
 
+interface Val {
+  len: number;
+  vt: number;
+  dotted: boolean;
+  tuplet: number;
+}
+
+/**
+ * Proportional values (a pulse = an eighth) for a stroke of `len` pulses: whole pulses as
+ * `valuesFor`; a length with a half in it counts in sixteenths (½ = a sixteenth, 1½ = a dotted
+ * eighth), the fewest and most even values.
+ */
+function plainValues(len: number): Val[] {
+  if (Number.isInteger(len))
+    return valuesFor(len).map((v) => ({
+      len: v,
+      vt: PLAIN_VT[v] ?? 0,
+      dotted: isDotted(v),
+      tuplet: 0,
+    }));
+  const units = Math.round(len * 2); // in sixteenths
+  const best: (number[] | null)[] = [[]];
+  for (let m = 1; m <= units; m++) {
+    let pick: number[] | null = null;
+    for (const v of HALF_VALUES) {
+      if (v > m) continue;
+      const rest = best[m - v];
+      if (!rest) continue;
+      const cand = [v, ...rest].sort((p, q) => q - p);
+      if (
+        !pick ||
+        cand.length < pick.length ||
+        (cand.length === pick.length &&
+          cand[0]! - cand[cand.length - 1]! < pick[0]! - pick[pick.length - 1]!)
+      )
+        pick = cand;
+    }
+    best.push(pick);
+  }
+  return (best[units] ?? [units]).map((u) => ({
+    len: u / 2,
+    vt: HALF_VT[u] ?? 2,
+    dotted: u === 3 || u === 6 || u === 12,
+    tuplet: 0,
+  }));
+}
+/** In sixteenths: dotted half, half, dotted quarter, quarter, dotted eighth, eighth, sixteenth. */
+const HALF_VALUES = [12, 8, 6, 4, 3, 2, 1] as const;
+const HALF_VT: Record<number, number> = { 12: -1, 8: -1, 6: 0, 4: 0, 3: 1, 2: 1, 1: 2 };
+
 /** The groups' strokes copied onto new ids (Duplicate): `pairs` = [from, to]. */
 export function copyStrokes(doc: Doc, pairs: readonly (readonly [ItemId, ItemId])[]): Doc {
   const add: Record<ItemId, readonly number[]> = {};
@@ -456,26 +538,29 @@ export function copyStrokes(doc: Doc, pairs: readonly (readonly [ItemId, ItemId]
   return Object.keys(add).length ? { ...doc, strokes: { ...(doc.strokes ?? {}), ...add } } : doc;
 }
 
-/** A stroke that begins at a pulse (playback). */
+/** A stroke that begins in a pulse (playback). */
 export interface StrokeStart {
+  /** Its length in pulses (halves allowed). */
   n: number;
   low: boolean;
   id: ItemId;
   /** The group's first stroke (its accent, if it has one, goes here). */
   first: boolean;
+  /** Where in the pulse it begins: 0, or ½ (a half-pulse stroke). */
+  off: number;
 }
 
-const startsCache = new WeakMap<Doc, { mode: NotesMode; map: Map<number, StrokeStart> }>();
+const startsCache = new WeakMap<Doc, { mode: NotesMode; map: Map<number, StrokeStart[]> }>();
 
 /**
- * Where strokes begin inside groups whose notes are shown (pulse → stroke): what the player
- * plays there. Groups whose notes are not shown play as one stroke, as always (what is heard is
- * what is seen). Cached per document and mode.
+ * Where strokes begin inside groups whose notes are shown (pulse → its strokes, one or two): what
+ * the player plays there. Groups whose notes are not shown play as one stroke, as always (what is
+ * heard is what is seen). Cached per document and mode.
  */
-export function strokeStarts(doc: Doc, mode: NotesMode): Map<number, StrokeStart> {
+export function strokeStarts(doc: Doc, mode: NotesMode): Map<number, StrokeStart[]> {
   const hit = startsCache.get(doc);
   if (hit && hit.mode === mode) return hit.map;
-  const map = new Map<number, StrokeStart>();
+  const map = new Map<number, StrokeStart[]>();
   if (mode !== 'off' && (doc.strokes || mode === 'all' || doc.meter.staves)) {
     const g = buildGrid(doc.meter);
     let at = 0;
@@ -483,11 +568,15 @@ export function strokeStarts(doc: Doc, mode: NotesMode): Map<number, StrokeStart
       const s0 = at;
       at += x.n;
       if (x.kind !== 'sound' || !doc.strokes?.[x.id]) continue;
-      let k = s0;
+      let p = s0;
       strokesOf(doc, x.id).forEach((v, j) => {
-        if (notesShownAt(doc, mode, g.times[k]!))
-          map.set(k, { n: Math.abs(v), low: v < 0, id: x.id, first: j === 0 });
-        k += Math.abs(v);
+        if (notesShownAt(doc, mode, pulseTime(g.times, p))) {
+          const k = Math.floor(p + 1e-9);
+          const list = map.get(k) ?? [];
+          list.push({ n: Math.abs(v), low: v < 0, id: x.id, first: j === 0, off: p - k });
+          map.set(k, list);
+        }
+        p += Math.abs(v);
       });
     }
   }

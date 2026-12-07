@@ -14,6 +14,9 @@ import {
   formatStrokes,
   notesOf,
   parseStrokes,
+  pulseTime,
+  strokeStarts,
+  halfText,
   realValues,
   setDrum,
   setStrokes,
@@ -262,5 +265,49 @@ describe('the notes', () => {
       [4, 2, false],
     ]);
     expect(notesOf(e, 'all', false).filter((n) => n.id === 'g2')).toHaveLength(1);
+  });
+
+  it('a pulse split in half: two sixteenths (or a sixteenth and a dotted eighth)', () => {
+    const d0 = docFrom(makeMeter(4, 1, 2), [2, 6, '|']);
+    expect(setStrokes(d0, 'g1', [0.5, 1.5]).strokes?.g1).toEqual([0.5, 1.5]);
+    expect(setStrokes(d0, 'g1', [0.25, 1.75])).toBe(d0); // only halves
+    const d = setStrokes(d0, 'g1', [0.5, -0.5, 1]);
+    const g1 = notesOf(d, 'all').filter((n) => n.id === 'g1');
+    expect(g1.map((n) => [n.k, n.len, n.vt, n.low])).toEqual([
+      [0, 0.5, 2, false],
+      [0.5, 0.5, 2, true],
+      [1, 1, 1, false],
+    ]);
+    // 1½ = a dotted eighth
+    const e = setStrokes(d0, 'g1', [0.5, 1.5]);
+    const n2 = notesOf(e, 'all').filter((n) => n.id === 'g1')[1]!;
+    expect([n2.vt, n2.dotted]).toEqual([1, true]);
+    // real values at 2:1: a half pulse is a sixteenth too
+    expect(
+      notesOf(d, 'all', true)
+        .filter((n) => n.id === 'g1')
+        .map((n) => n.vt),
+    ).toEqual([2, 2, 1]);
+    // the player: two strokes in pulse 0, the second half way through it
+    const at0 = strokeStarts(d, 'all').get(0)!;
+    expect(at0.map((s) => [s.n, s.off, s.low])).toEqual([
+      [0.5, 0, false],
+      [0.5, 0.5, true],
+    ]);
+    expect(pulseTime([0, 0.5, 1], 0.5)).toBe(0.25);
+    expect(parseStrokes('½ ½L 1', 2)).toEqual([0.5, -0.5, 1]);
+    expect(parseStrokes('1.5 .5', 2)).toEqual([1.5, 0.5]);
+    expect(formatStrokes([1.5, -0.5])).toBe('1½ ½L');
+    expect(halfText(0.5)).toBe('½');
+    // a resize keeps the halves
+    expect(fitStrokes([0.5, 0.5, 3], 5)).toEqual([0.5, 0.5, 4]);
+    expect(fitStrokes([0.5, 0.5, 1], 4)).toEqual([1, 1, 2]);
+  });
+
+  it('standard values can be chosen without a melody', () => {
+    const d = docFrom(makeMeter(4, 1, 4), [3, 5, 8, '|']);
+    expect(realValues(d, 'all')).toBe(false);
+    expect(realValues(d, 'all', true)).toBe(true);
+    expect(realValues(d, 'off', true)).toBe(true);
   });
 });

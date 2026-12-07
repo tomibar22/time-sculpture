@@ -9,6 +9,7 @@ import {
   pitchForSize,
   playOrder,
   sectionAt,
+  pulseTime,
   strokesOf,
 } from '../engine';
 import { HIGH_DRUM, LOW_DRUM } from './musicxml';
@@ -101,9 +102,10 @@ export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
         let a = k;
         strokesOf(doc, x.id).forEach((v, j) => {
           const n = Math.abs(v);
+          // (half-pulse strokes begin and end inside a pulse)
           sounds.push({
-            t0: grid.times[a]!,
-            t1: grid.times[a + n]!,
+            t0: pulseTime(grid.times, a),
+            t1: pulseTime(grid.times, a + n),
             note: v < 0 ? LOW_DRUM : HIGH_DRUM,
             boom: boom && j === 0,
           });

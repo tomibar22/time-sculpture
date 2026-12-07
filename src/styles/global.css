@@ -5474,3 +5474,16 @@ button.color-swatch[aria-pressed='true'] {
   font-size: 0.8rem;
   color: var(--muted);
 }
+/* the drum staff's note values (a pulse an eighth, or standard): a line of its own */
+.notes-values {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.notes-values .rows-hint {
+  margin: 0;
+}
+.stroke-keys .key.half {
+  font-size: 1.05rem;
+}

@@ -99,6 +99,8 @@ export interface DevicePrefs {
   melody: NotesMode;
   /** Guides in the staff: every pulse (the default), beats only, or none. */
   staffGuides: StaffGuides;
+  /** Drum notes in standard values even without a melody (user request; else a pulse = an eighth). */
+  notesReal?: boolean;
   /**
    * Practice: a hidden beat, a click every `every` pulses counted from where playing begins (a
    * new, larger pulse over the written one, as a tihai built in units of 3 pulses is felt).
@@ -179,6 +181,7 @@ function loadPrefs(): Partial<DevicePrefs> {
     if (p.melody === 'set' || p.melody === 'all' || p.melody === 'off') out.melody = p.melody;
     if (p.staffGuides === 'pulses' || p.staffGuides === 'beats' || p.staffGuides === 'none')
       out.staffGuides = p.staffGuides;
+    if (typeof p.notesReal === 'boolean') out.notesReal = p.notesReal;
     if (typeof p.silentOne === 'boolean') out.silentOne = p.silentOne;
     if (typeof p.barMore === 'boolean') out.barMore = p.barMore;
     if (typeof p.hintSeen === 'boolean') out.hintSeen = p.hintSeen;
@@ -423,6 +426,8 @@ export interface UiState {
   /** Notes are taken from a MIDI keyboard (Web MIDI) while writing the melody. */
   midiIn: boolean;
   staffGuides: StaffGuides;
+  /** Drum notes in standard values even without a melody (device pref). */
+  notesReal: boolean;
   /** The notes dialog (how a group is played, on which drums) is open for this group. */
   notesDialog: { id: ItemId } | null;
   hiddenBeat: HiddenBeat;
@@ -582,6 +587,7 @@ export const useUiStore = create<UiState>((set) => ({
   melodyLen: 1,
   midiIn: false,
   staffGuides: 'pulses',
+  notesReal: false,
   notesDialog: null,
   hiddenBeat: { on: false, every: 3 },
   silentOne: false,
@@ -661,6 +667,7 @@ useUiStore.subscribe((s, p) => {
     s.notes !== p.notes ||
     s.melody !== p.melody ||
     s.staffGuides !== p.staffGuides ||
+    s.notesReal !== p.notesReal ||
     s.hiddenBeat !== p.hiddenBeat ||
     s.silentOne !== p.silentOne ||
     s.barMore !== p.barMore ||
@@ -688,6 +695,7 @@ useUiStore.subscribe((s, p) => {
       notes: s.notes,
       melody: s.melody,
       staffGuides: s.staffGuides,
+      notesReal: s.notesReal,
       hiddenBeat: s.hiddenBeat,
       silentOne: s.silentOne,
       barMore: s.barMore,

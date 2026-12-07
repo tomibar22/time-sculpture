@@ -254,17 +254,19 @@ function schedule(): void {
       playClick(next, click, ui.ticks, ui.click || ui.stage || hush);
     const dur = span(ev.t0, ev.t1);
     // the notation layer: where notes are shown, a group plays its own strokes and drums
-    const stroke = ui.stage ? undefined : strokeStarts(doc, ui.notes).get(ev.k);
+    // (a half-pulse stroke begins in the middle of its pulse)
+    const strokes = ui.stage ? undefined : strokeStarts(doc, ui.notes).get(ev.k);
     if (sound === 'all' && !hush && !muted && !silent1) {
-      if (stroke)
-        playGroup(
-          next,
-          stroke.n,
-          dur * stroke.n,
-          1,
-          stroke.first && !!doc.accents?.[stroke.id],
-          stroke.low,
-        );
+      if (strokes?.length)
+        for (const st of strokes)
+          playGroup(
+            next + st.off * dur,
+            Math.max(1, st.n),
+            dur * st.n,
+            1,
+            st.first && !!doc.accents?.[st.id],
+            st.low,
+          );
       else if (ev.onset)
         playGroup(next, ev.onset.n, dur * ev.onset.n, 1, !!doc.accents?.[ev.onset.id]);
     }

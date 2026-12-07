@@ -53,6 +53,8 @@ export function NotesDialog() {
   const set = useUiStore((s) => s.set);
   const mode = useUiStore((s) => s.notes);
   const guides = useUiStore((s) => s.staffGuides);
+  const notesReal = useUiStore((s) => s.notesReal);
+  const melodyMode = useUiStore((s) => s.melody);
   const doc = useDocStore((s) => s.doc);
   usePalette();
   const id = state?.id ?? null;
@@ -116,8 +118,9 @@ export function NotesDialog() {
   const room = n - built.reduce((a, v) => a + Math.abs(v), 0);
   /** A stroke of `size` on the pad: added to what is built; used once it adds up to the tile. */
   const add = (size: number) => {
-    if (!id || size < 1) return;
-    if (size > room) return setRefused(`Only ${room} left: a ${size} does not fit.`);
+    if (!id || size <= 0) return;
+    if (size > room)
+      return setRefused(`Only ${E.halfText(room)} left: a ${E.halfText(size)} does not fit.`);
     setRefused(null);
     const next = [...built, low ? -size : size];
     if (size === room) {
@@ -143,11 +146,17 @@ export function NotesDialog() {
   };
   const shownStrokes = draft ?? strokes;
   const others = id ? othersLike(id, strokes) : [];
-  const sizes = Array.from({ length: Math.min(n, 16) }, (_, i) => i + 1);
+  // ½: half a pulse (user request: an eighth split into two sixteenths)
+  const sizes = [0.5, ...Array.from({ length: Math.min(n, 16) }, (_, i) => i + 1)];
+  const col = (v: number) => sizeColor(Math.max(1, Math.ceil(Math.abs(v))));
+  // a melody brings standard values with it (both staves then count alike)
+  const melodyReal = E.realValues(doc, melodyMode);
+  const real = notesReal || melodyReal;
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return;
     if (/^Digit[1-9]$/.test(e.code)) add(Number(e.code.slice(5)));
+    else if (e.code === 'Period' || e.key === '½') add(0.5);
     else if (e.key === 'Backspace') back();
     else if (e.code === 'KeyL') setLow((v) => !v);
     else return;
@@ -198,16 +207,16 @@ export function NotesDialog() {
               key={j}
               type="button"
               className={v < 0 ? 'low' : 'high'}
-              style={{ flex: `${Math.abs(v)} 1 0`, background: sizeColor(Math.abs(v)) }}
+              style={{ flex: `${Math.abs(v)} 1 0`, background: col(v) }}
               onClick={() => flip(j)}
             >
-              <b>{Math.abs(v)}</b>
+              <b>{E.halfText(Math.abs(v))}</b>
               <span>{v < 0 ? 'Low' : 'High'}</span>
             </button>
           ))}
           {draft && room > 0 && (
             <div className="stroke-room" style={{ flex: `${room} 1 0` }}>
-              <b>{room}</b>
+              <b>{E.halfText(room)}</b>
               <span>to go</span>
             </div>
           )}
@@ -232,12 +241,13 @@ export function NotesDialog() {
               <button
                 key={k}
                 type="button"
-                className={`key${k > room ? ' big' : ''}`}
-                style={{ '--key': sizeColor(k) } as CSSProperties}
-                aria-label={`Stroke of ${k}${low ? ', low drum' : ''}`}
+                className={`key${k > room ? ' big' : ''}${k < 1 ? ' half' : ''}`}
+                style={{ '--key': col(k) } as CSSProperties}
+                aria-label={`Stroke of ${k < 1 ? 'half a pulse' : k}${low ? ', low drum' : ''}`}
+                title={k < 1 ? 'Half a pulse (key .)' : undefined}
                 onClick={() => add(k)}
               >
-                {k}
+                {E.halfText(k)}
               </button>
             ))}
             <button
@@ -254,8 +264,8 @@ export function NotesDialog() {
         <p className={`rows-hint${refused ? ' warn' : ''}`} aria-live="polite">
           {refused ??
             (draft
-              ? `${room} to go. It is used when it adds up to ${n}.`
-              : 'Tap sizes to build it anew, a stroke at a time (keys 1–9, L for the drum).')}
+              ? `${E.halfText(room)} to go. It is used when it adds up to ${n}.`
+              : 'Tap sizes to build it anew, a stroke at a time (keys 1–9, . for ½, L for the drum).')}
         </p>
 
         {id && others.length > 0 && !draft && (
@@ -274,6 +284,32 @@ export function NotesDialog() {
           <input type="checkbox" checked={tied} onChange={() => toggleTiesOver(span)} />
           <span>Tie it at the beat lines (here only)</span>
         </label>
+
+        <div className="notes-values">
+          <span className="notes-sub" id="notes-values-h">
+            Note values
+          </span>
+          <div className="segs text" role="group" aria-labelledby="notes-values-h">
+            <button
+              type="button"
+              aria-pressed={!real}
+              disabled={melodyReal}
+              onClick={() => set({ notesReal: false })}
+            >
+              A pulse is an eighth
+            </button>
+            <button type="button" aria-pressed={real} onClick={() => set({ notesReal: true })}>
+              Standard
+            </button>
+          </div>
+          <p className="rows-hint">
+            {melodyReal
+              ? 'Standard while the piece has a melody: both staves read alike.'
+              : real
+                ? 'A beat is a quarter: at 4:1 a pulse is a sixteenth, at 3:1 a triplet.'
+                : 'Every pulse an eighth, whatever the ratio (½ a pulse is a sixteenth).'}
+          </p>
+        </div>
 
         <details className="notes-view">
           <summary>Notes in this piece</summary>

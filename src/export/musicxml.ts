@@ -10,6 +10,7 @@ import {
   nearestPulse,
   repeatsOf,
   staffNotes,
+  hasHalves,
   strokesOf,
   voltaRepeat,
 } from '../engine';
@@ -35,8 +36,8 @@ import type { Doc, Pitch, StaffNote } from '../engine';
 export const HIGH_DRUM = 62;
 export const LOW_DRUM = 64;
 
-/** Divisions per quarter note: divisible by every subdivision 1–8. */
-const DIV = 840;
+/** Divisions per quarter note: divisible by every subdivision 1–8, and in half pulses 10–16. */
+const DIV = 1680;
 
 /** How a beat of d pulses is written: its pulse's note type, and its tuplet (actual in normal). */
 const UNIT: Record<number, { type: number; tuplet?: [number, number] }> = {
@@ -49,8 +50,13 @@ const UNIT: Record<number, { type: number; tuplet?: [number, number] }> = {
   6: { type: 2, tuplet: [6, 4] },
   7: { type: 2, tuplet: [7, 4] },
   8: { type: 3 },
+  // a beat counted in half pulses (a tile played with half-pulse strokes)
+  10: { type: 3, tuplet: [10, 8] },
+  12: { type: 3, tuplet: [12, 8] },
+  14: { type: 3, tuplet: [14, 8] },
+  16: { type: 4 },
 };
-const TYPES = ['whole', 'half', 'quarter', 'eighth', '16th', '32nd'];
+const TYPES = ['whole', 'half', 'quarter', 'eighth', '16th', '32nd', '64th'];
 /** Note values in pulses that have a plain or dotted shape. */
 const SHAPES: [number, number, boolean][] = [
   // pulses, steps longer than the unit, dotted
@@ -158,12 +164,18 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
   // the rhythm: what every pulse belongs to, a stroke (a sounding group is one or more) or a silence
   const units: { item: number; stroke: number; low: boolean; sound: boolean }[] = [];
   const rhythm: Voice = { owner: [], sounds: (u) => !!units[u]?.sound };
+  // half-pulse strokes anywhere: the rhythm is counted in half pulses (every beat of d as 2d)
+  const q = doc.items.some(
+    (x) => !isSpace(x) && x.kind === 'sound' && hasHalves(strokesOf(doc, x.id)),
+  )
+    ? 2
+    : 1;
   doc.items.forEach((x, i) => {
     const sound = !isSpace(x) && x.kind === 'sound';
     const strokes = sound ? strokesOf(doc, x.id) : [x.n];
     strokes.forEach((v, j) => {
       units.push({ item: i, stroke: j, low: v < 0, sound });
-      for (let n = 0; n < Math.abs(v); n++) rhythm.owner.push(units.length - 1);
+      for (let n = 0; n < Math.abs(v) * q; n++) rhythm.owner.push(units.length - 1);
     });
   });
   const drums = units.some((u) => u.sound && u.low);
@@ -366,8 +378,8 @@ export function musicXml(doc: Doc, title: string, tempo: number): string {
                 `      <direction placement="above"><direction-type><rehearsal>${esc(m.name)}</rehearsal></direction-type></direction>`,
               );
         if (which === 'rhythm') {
-          const ps = beatPieces(rhythm, grid.pre[b]!, sd[b]!);
-          const tup = !!UNIT[sd[b]!]!.tuplet && ps.length > 1;
+          const ps = beatPieces(rhythm, grid.pre[b]! * q, sd[b]! * q);
+          const tup = !!UNIT[sd[b]! * q]!.tuplet && ps.length > 1;
           ps.forEach((p, i) => {
             const tp: Tup = !tup ? null : i === 0 ? 'start' : i === ps.length - 1 ? 'stop' : null;
             lines.push(rhythmNote(p, tp));

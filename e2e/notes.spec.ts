@@ -90,6 +90,28 @@ test('played as: built on the pad of sizes, a stroke at a time', async ({ page }
   await expectSeq(page, DEFAULT_SEQ); // still one tile of 3
 });
 
+test('played as: half a pulse (two sixteenths), and standard values by choice', async ({
+  page,
+}) => {
+  const s = await score(page);
+  await tap(page, at(s, P(3.5))); // the 3
+  await page.keyboard.press('Shift+KeyN');
+  const dialog = page.getByRole('dialog', { name: 'How it is played' });
+  await dialog.getByRole('button', { name: /^Stroke of half a pulse/ }).click();
+  await expect(dialog.locator('.stroke-room')).toContainText('2½');
+  await page.keyboard.press('Period');
+  await page.keyboard.press('Digit2');
+  await expect.poll(() => said(page)).toBe('½ ½ 2');
+  // a pulse is an eighth until standard values are chosen (no melody here)
+  const plain = dialog.getByRole('button', { name: 'A pulse is an eighth' });
+  const std = dialog.getByRole('button', { name: 'Standard', exact: true });
+  await expect(plain).toHaveAttribute('aria-pressed', 'true');
+  await std.click();
+  await expect(std).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expectSeq(page, DEFAULT_SEQ); // still one tile of 3
+});
+
 test('played as: beside Notes, the drum starts high on each tile, every tile alike', async ({
   page,
 }) => {

@@ -35,6 +35,8 @@ export interface SheetInput {
   notes?: NotesMode;
   melody?: NotesMode;
   staffGuides?: StaffGuides;
+  /** Drum notes in standard values (the device's choice). */
+  notesReal?: boolean;
   /** A picture rather than a page: the first page only, cut off under the last row. */
   crop?: boolean;
 }
@@ -87,6 +89,7 @@ export async function renderSheet(input: SheetInput): Promise<HTMLCanvasElement[
     [],
     input.notes ?? 'off',
     input.melody ?? 'off',
+    input.notesReal ?? false,
   );
   const footerY = PAGE.h - M.bottom + 22;
 

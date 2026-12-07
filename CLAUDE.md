@@ -1352,7 +1352,19 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   `tuplet` from `writtenValues` (pitched.ts, shared with `staffNotes`), tied over beat lines a
   stroke crosses part-way and always over bar lines; sixteenths get two beams (stubs) or flags,
   tuplet beats a bracket over the whole beat with its number. `drumJoined` (geometry.ts) is the
-  one beam rule for spacing and drawing. `valuesFor(len)`
+  one beam rule for spacing and drawing.
+  **Standard by choice** (user request): `ui.notesReal` (device pref; "Note values: A pulse is an
+  eighth | Standard" in `NotesDialog`, the first disabled while a melody brings standard values):
+  `realValues(doc, melody, chosen)`, `geometry(…, real)`, also the PDF / PNG.
+- **Half-pulse strokes** (user request: an eighth split into two sixteenths): a stroke may be
+  `0.5` multiples (`isStrokeSize`, `hasHalves`; `halfText` "1½", `parseStrokes` reads ½ / .5).
+  Notes' `k` / `len` can then be halves (`pulseTime(times, p)` for their time; knots stay whole
+  pulses, so `drumOnsets` asks the pulse for room for two heads). Proportional: ½ = a sixteenth,
+  1½ = a dotted eighth (`plainValues`); standard: a value one step shorter than the pulse's own.
+  `strokeStarts` maps a pulse to its strokes (`off` 0 or ½: the player plays the second half way
+  through the pulse). `fitStrokes` scales in halves only when there were halves. The pad has a
+  ½ key (key "."). MusicXML counts the rhythm in half pulses when any half stroke exists (UNIT
+  10–16, `DIV` 1680); MIDI uses `pulseTime`; the file allows `0.5` steps. `valuesFor(len)`
   splits a stroke into the fewest, most even values, tied. A long stroke is one note; in a
   `meter.tied` stretch it is cut at beat lines; in a `meter.barTied` stretch at the bar lines it
   crosses (both by the stroke's onset; beat ties win). Default: one note, even over a bar line,
