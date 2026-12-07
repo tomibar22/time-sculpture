@@ -275,8 +275,10 @@ export function Help() {
             <p>
               <b>N</b> (or <b>Notes</b> in the tile bar) shows a small staff under the tiles you
               chose: every stroke a note whose head sits on its pulse, eighths, quarters and halves
-              (dotted or not), a pulse always an eighth. Show it for a tile, a range, a row (the
-              bar’s menu) or, with the <b>♪</b> button beside the zoom (<b>⌥N</b>), everywhere.
+              (dotted or not), a pulse always an eighth. Once the piece has a melody, the notes take
+              real values like the melody’s staff (a pulse at 4:1 is a sixteenth, at 3:1 a triplet),
+              so both staves read alike. Show it for a tile, a range, a row (the bar’s menu) or,
+              with the <b>♪</b> button beside the zoom (<b>⌥N</b>), everywhere.
               <b> N</b> again hides it there.
             </p>
             <p>

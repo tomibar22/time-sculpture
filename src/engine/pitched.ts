@@ -296,19 +296,23 @@ const IN_BEAT: [number, number, boolean][] = [
   [1, 0, false],
 ];
 
+/** A value as written: [k, k + len) pulses, `vt` as in `StaffNote`, dotted, its tuplet. */
+export interface WrittenValue {
+  k: number;
+  len: number;
+  vt: number;
+  dotted: boolean;
+  tuplet: number;
+}
+
 /**
- * The melody as written, as written music counts it: a beat is a quarter, so a pulse is an
- * eighth at 2:1, a sixteenth at 4:1, an eighth of a triplet at 3:1 (5, 6, 7: sixteenths of a
- * tuplet), a thirty-second at 8:1. Inside a beat a note takes the fewest plain or dotted values;
- * whole beats join (half, dotted half, whole); a note is tied over the beat lines it crosses
- * part-way, over bar lines always, at every beat where `tied` says. The time between notes is
- * rests, beat by beat. Accidentals by the usual rule (to the bar line; a tied note shows none).
- * Cached.
+ * How written music counts [k0, k1) (a beat is a quarter): beat by beat, whole beats joined
+ * when `join` (a note's, not rests), inside a beat the fewest plain or dotted values of its
+ * pulse. Shared by the melody's staff and, when a melody is there, the drum staff.
  */
-export function staffNotes(doc: Doc): StaffNote[] {
-  const hit = staffCache.get(doc.meter);
-  if (hit) return hit;
-  const meter = doc.meter;
+export function writtenValues(
+  meter: Meter,
+): (k0: number, k1: number, join: boolean) => WrittenValue[] {
   const g = buildGrid(meter);
   const bm = barMap(meter);
   const beatOf = (k: number) => {
@@ -321,35 +325,6 @@ export function staffNotes(doc: Doc): StaffNote[] {
     }
     return lo;
   };
-  const barAt = (k: number) => bm.barOf[Math.min(bm.NB - 1, beatOf(k))] ?? 0;
-  const out: StaffNote[] = [];
-  const piece = (
-    k: number,
-    len: number,
-    rest: boolean,
-    pitches: Pitch[],
-    note: number,
-    head: boolean,
-    value: { vt: number; dotted: boolean; tuplet: number },
-  ): StaffNote => {
-    const t = g.times[k]!;
-    return {
-      k,
-      len,
-      ...value,
-      rest,
-      pitches,
-      shown: [],
-      tie: false,
-      head,
-      note,
-      beat: beatOf(k),
-      key: keyAt(meter, t),
-      clef: clefAt(meter, t),
-      bar: barAt(k),
-    };
-  };
-  /** [k0, k1) as values: beat by beat; whole beats join when `join` (a note's, not rests). */
   // the size of beat b's bar and b's place in it
   const barSize = (b: number) => {
     const bar = bm.barOf[b] ?? 0;
@@ -363,7 +338,7 @@ export function staffNotes(doc: Doc): StaffNote[] {
     return d === 2 || d === 4 || d === 8 ? d : 0;
   };
   const values = (k0: number, k1: number, join: boolean) => {
-    const out: { k: number; len: number; vt: number; dotted: boolean; tuplet: number }[] = [];
+    const out: WrittenValue[] = [];
     let k = k0;
     while (k < k1) {
       const b = beatOf(k);
@@ -427,6 +402,63 @@ export function staffNotes(doc: Doc): StaffNote[] {
     }
     return out;
   };
+  return values;
+}
+
+/**
+ * The melody as written, as written music counts it: a beat is a quarter, so a pulse is an
+ * eighth at 2:1, a sixteenth at 4:1, an eighth of a triplet at 3:1 (5, 6, 7: sixteenths of a
+ * tuplet), a thirty-second at 8:1. Inside a beat a note takes the fewest plain or dotted values;
+ * whole beats join (half, dotted half, whole); a note is tied over the beat lines it crosses
+ * part-way, over bar lines always, at every beat where `tied` says. The time between notes is
+ * rests, beat by beat. Accidentals by the usual rule (to the bar line; a tied note shows none).
+ * Cached.
+ */
+export function staffNotes(doc: Doc): StaffNote[] {
+  const hit = staffCache.get(doc.meter);
+  if (hit) return hit;
+  const meter = doc.meter;
+  const g = buildGrid(meter);
+  const bm = barMap(meter);
+  const beatOf = (k: number) => {
+    let lo = 0;
+    let hi = g.NB - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (g.pre[mid]! <= k) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  const barAt = (k: number) => bm.barOf[Math.min(bm.NB - 1, beatOf(k))] ?? 0;
+  const out: StaffNote[] = [];
+  const piece = (
+    k: number,
+    len: number,
+    rest: boolean,
+    pitches: Pitch[],
+    note: number,
+    head: boolean,
+    value: { vt: number; dotted: boolean; tuplet: number },
+  ): StaffNote => {
+    const t = g.times[k]!;
+    return {
+      k,
+      len,
+      ...value,
+      rest,
+      pitches,
+      shown: [],
+      tie: false,
+      head,
+      note,
+      beat: beatOf(k),
+      key: keyAt(meter, t),
+      clef: clefAt(meter, t),
+      bar: barAt(k),
+    };
+  };
+  const values = writtenValues(meter);
   const rests = (k0: number, k1: number) => {
     for (const v of values(k0, k1, false)) out.push(piece(v.k, v.len, true, [], -1, true, v));
   };

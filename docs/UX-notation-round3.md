@@ -48,3 +48,6 @@ Each finding: what happened, what it should be, status.
    below, and a 7 at 4:1 shows as a half tied to a dotted quarter. Should the drum staff write
    real values too (sixteenths, triplets, the same as the melody and MusicXML)? Not changed
    without asking: it turns a deliberate rule around.
+   → **Tomer's answer, done**: real values only when there is a melody (then both staves count
+   alike: sixteenths, triplets with a bracket over the beat, ties over beat and bar lines);
+   without one the drum staff stays proportional, an eighth = the current pulse.

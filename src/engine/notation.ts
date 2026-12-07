@@ -5,9 +5,14 @@
  * - **Strokes**: a group is played as strokes adding up to its size (`doc.strokes`, signed:
  *   positive = the high drum, negative = the low one; none = one high stroke). A 9 stays one tile
  *   of 9 for Fill, Land, Vary and the Outline; its strokes are a reading of how it is played.
- * - **Only eighths, quarters and halves, dotted or not**: a pulse is always an eighth, whatever
- *   the ratio, so there are no tuplets and nothing shorter; how fast an eighth goes is the grid's
- *   business. A stroke longer than a dotted half is tied (9 = dotted half + dotted quarter).
+ * - **Without a melody, only eighths, quarters and halves, dotted or not**: a pulse is always an
+ *   eighth, whatever the ratio, so there are no tuplets and nothing shorter; how fast an eighth
+ *   goes is the grid's business. A stroke longer than a dotted half is tied (9 = dotted half +
+ *   dotted quarter).
+ * - **With a melody, real values** (user's choice: the two staves then read alike): a beat is a
+ *   quarter, a pulse a sixteenth at 4:1, a triplet eighth at 3:1, as the melody's staff and
+ *   MusicXML write it (`writtenValues`); tied over beat lines a stroke crosses part-way and over
+ *   bar lines (`realValues`).
  * - **One note per stroke** by default; inside a `tied` stretch a stroke is cut at the beat lines
  *   (and tied), as engraving would.
  * - **Where it shows**: `staves` stretches (a tile, a selection, a row, the whole piece), or
@@ -16,6 +21,7 @@
 import { buildGrid, EPS } from './grid';
 import { spanAt } from './form';
 import { barMap } from './sections';
+import { writtenValues } from './pitched';
 import type { Doc, ItemId, Item } from './types';
 
 /** How the notes are shown: where set (`staves`), under every row, or not at all. */
@@ -317,10 +323,17 @@ export function valuesFor(len: number): number[] {
 }
 
 export interface Note {
-  /** Pulse where it begins, and its length in pulses (= eighths). */
+  /** Pulse where it begins, and its length in pulses. */
   k: number;
   len: number;
+  /**
+   * Its written value: −2 whole, −1 half, 0 quarter, 1 eighth, 2 sixteenth, 3 thirty-second
+   * (proportional: a pulse is an eighth; real: as `StaffNote.vt`).
+   */
+  vt: number;
   dotted: boolean;
+  /** Inside a tuplet beat (real values only): its number (3, 5, 6, 7); else 0. */
+  tuplet: number;
   low: boolean;
   /** The group and the stroke (index in its strokes) it belongs to. */
   id: ItemId;
@@ -346,12 +359,26 @@ export function staffOver(doc: Doc, mode: NotesMode, a: number, b: number): bool
   return (doc.meter.staves ?? []).some((s) => s.a < b - EPS && s.b > a + EPS);
 }
 
+/** Proportional values (a pulse = an eighth) as written values. */
+const PLAIN_VT: Record<number, number> = { 1: 1, 2: 0, 3: 0, 4: -1, 6: -1 };
+
+/**
+ * Do the drum notes take real values? When the piece has a melody and its staff is not hidden
+ * (user's choice: then both staves count alike; without one a pulse stays an eighth).
+ */
+export const realValues = (doc: Doc, melody: NotesMode) =>
+  melody !== 'off' && (doc.meter.melody?.length ?? 0) > 0;
+
 /**
  * The notes to draw (or export): every stroke whose onset is shown, as note values on its pulse.
- * A stroke longer than a dotted half is tied; inside a `tied` stretch it is cut at beat lines too.
+ * Proportional (`real` false): a stroke longer than a dotted half is tied; inside a `tied`
+ * stretch it is cut at beat lines too, in a `barTied` one at bar lines. Real: written values,
+ * tied over beat lines crossed part-way and always over bar lines (at every beat line in a
+ * `tied` stretch).
  */
-export function notesOf(doc: Doc, mode: NotesMode): Note[] {
+export function notesOf(doc: Doc, mode: NotesMode, real = false): Note[] {
   if (mode === 'off') return [];
+  const written = real ? writtenValues(doc.meter) : null;
   const g = buildGrid(doc.meter);
   const beatOf = (k: number) => {
     let lo = 0;
@@ -379,18 +406,28 @@ export function notesOf(doc: Doc, mode: NotesMode): Note[] {
       const cuts = [k0];
       if (spanAt(doc.meter, 'tied', g.times[k0]!))
         for (let b = beatOf(k0) + 1; b < g.NB && g.pre[b]! < k0 + len; b++) cuts.push(g.pre[b]!);
-      else if (spanAt(doc.meter, 'barTied', g.times[k0]!))
+      else if (real || spanAt(doc.meter, 'barTied', g.times[k0]!))
         for (const b of barMap(doc.meter).barStarts)
           if (g.pre[b]! > k0 && g.pre[b]! < k0 + len) cuts.push(g.pre[b]!);
       cuts.push(k0 + len);
       const notes: Note[] = [];
       for (let c = 0; c + 1 < cuts.length; c++) {
         let k = cuts[c]!;
-        for (const val of valuesFor(cuts[c + 1]! - cuts[c]!)) {
+        const vals = written
+          ? written(cuts[c]!, cuts[c + 1]!, true)
+          : valuesFor(cuts[c + 1]! - cuts[c]!).map((val) => ({
+              len: val,
+              vt: PLAIN_VT[val] ?? 0,
+              dotted: isDotted(val),
+              tuplet: 0,
+            }));
+        for (const val of vals) {
           notes.push({
             k,
-            len: val,
-            dotted: isDotted(val),
+            len: val.len,
+            vt: val.vt,
+            dotted: val.dotted,
+            tuplet: val.tuplet,
             low: v < 0,
             id: x.id,
             stroke: j,
@@ -399,7 +436,7 @@ export function notesOf(doc: Doc, mode: NotesMode): Note[] {
             beat: beatOf(k),
             accent: k === k0 && j === 0 && !!doc.accents?.[x.id],
           });
-          k += val;
+          k += val.len;
         }
       }
       notes.forEach((n, i) => (n.tie = i < notes.length - 1));

@@ -1345,8 +1345,14 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   `toggleSpan(doc, 'staves' | 'tied' | 'mutes', a, b, on?)`, `spanCovers`, `spanAt`). The view is
   a device pref `ui.notes` 'set' (default) | 'all' | 'off'; `ui.staffGuides` 'pulses' (default)
   | 'beats' | 'none'. Overview never shows notes.
-- **The notes** (`notesOf(doc, mode)`): only eighths, quarters and halves, dotted or not; a pulse
-  is always an eighth, whatever the subdivision (proportional, no tuplets). `valuesFor(len)`
+- **The notes** (`notesOf(doc, mode, real)`): without a melody only eighths, quarters and halves,
+  dotted or not; a pulse is always an eighth, whatever the subdivision (proportional, no tuplets).
+  **With a melody** (`realValues(doc, ui.melody)`: melody notes and its view not off; `g.real`;
+  user's compromise) the drum notes take **real values** like the melody's staff: `Note.vt` /
+  `tuplet` from `writtenValues` (pitched.ts, shared with `staffNotes`), tied over beat lines a
+  stroke crosses part-way and always over bar lines; sixteenths get two beams (stubs) or flags,
+  tuplet beats a bracket over the whole beat with its number. `drumJoined` (geometry.ts) is the
+  one beam rule for spacing and drawing. `valuesFor(len)`
   splits a stroke into the fewest, most even values, tied. A long stroke is one note; in a
   `meter.tied` stretch it is cut at beat lines; in a `meter.barTied` stretch at the bar lines it
   crosses (both by the stroke's onset; beat ties win). Default: one note, even over a bar line,

@@ -9,6 +9,7 @@ import {
   melodySpans,
   nearestPulse,
   notesOf,
+  realValues,
   staffNotes,
   staffOver,
   totalLevels,
@@ -109,6 +110,8 @@ export interface Geo {
   mel: number[];
   /** How the melody's staff is shown (the device's view). */
   melody: NotesMode;
+  /** The drum notes take real values (there is a melody in sight: `realValues`). */
+  real: boolean;
   /** Each total's stacking level (0 = right under the band), index by index. */
   totalLevels: number[];
   grid: Grid;
@@ -210,6 +213,7 @@ export function geometry(
     notes,
     mel,
     melody,
+    real: realValues(doc, melody),
     totalLevels: totalLv,
     grid,
   };
@@ -227,7 +231,9 @@ function spaceRows(
 ) {
   const pieces = mel.some((h) => h) ? staffNotes(doc) : [];
   const flagged = flaggedOf(pieces);
-  const drums = staff.some((h) => h) ? drumOnsets(notesOf(doc, drumMode)) : [];
+  const drums = staff.some((h) => h)
+    ? drumOnsets(notesOf(doc, drumMode, realValues(doc, mode)))
+    : [];
   const { times } = grid;
   const pulse = (t: number) => nearestPulse(grid, t);
   rows.forEach((row, r) => {
@@ -283,20 +289,33 @@ function spaceRows(
 export function drumOnsets(notes: readonly Note[]): Onset[] {
   const out: Onset[] = [];
   notes.forEach((n, i) => {
-    const prev = notes[i - 1];
-    const next = notes[i + 1];
-    const beamed =
-      n.len === 1 &&
-      ((prev?.len === 1 && prev.k + 1 === n.k && prev.id === n.id) ||
-        (next?.len === 1 && n.k + 1 === next.k && next.id === n.id));
+    const beamed = drumJoined(notes[i - 1], n) || drumJoined(n, notes[i + 1]);
     let right = DRUM_HEAD;
     if (n.dotted) right = Math.max(right, 11.5);
-    if (n.len === 1 && !beamed) right = Math.max(right, 13);
+    // a lone eighth's flag (more flags hang lower, not wider)
+    if (n.vt >= 1 && !beamed) right = Math.max(right, 13);
     const last = out[out.length - 1];
     if (last && last.k === n.k) last.right = Math.max(last.right, right);
     else out.push({ k: n.k, left: DRUM_HEAD, right });
   });
   return out;
+}
+
+/**
+ * Two drum notes one beam joins (rows break beams too; the drawing sees to that): eighths or
+ * shorter, back to back, in one tile (user requests: every tile starts its own beam, a beat line
+ * does not break it; but a tuplet's beam stays inside its beat).
+ */
+export function drumJoined(a: Note | undefined, b: Note | undefined): boolean {
+  return (
+    !!a &&
+    !!b &&
+    a.vt >= 1 &&
+    b.vt >= 1 &&
+    a.id === b.id &&
+    a.k + a.len === b.k &&
+    (a.beat === b.beat || (!a.tuplet && !b.tuplet))
+  );
 }
 /** Half a drum note's head (the tilted ellipse of staff.ts). */
 const DRUM_HEAD = 5.6;

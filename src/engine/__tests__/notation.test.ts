@@ -14,12 +14,14 @@ import {
   formatStrokes,
   notesOf,
   parseStrokes,
+  realValues,
   setDrum,
   setStrokes,
   strokePresets,
   strokesOf,
   valuesFor,
 } from '../notation';
+import { writeMelody } from '../pitched';
 import type { Doc } from '../types';
 
 // 7 beats of 6 pulses (Mani's study 9 grid): 9 9 9 9 6
@@ -188,7 +190,10 @@ describe('the notes', () => {
   it('ties at the bar lines only where asked (a stroke that begins in the stretch)', () => {
     // 4 beats × 2 bars of 2 pulses: a 6 from pulse 4 crosses the bar line at pulse 8
     const d = docFrom(makeMeter(4, 2, 2), [4, 6, '|']);
-    const of = (x: Doc) => notesOf(x, 'all').filter((n) => n.id === 'g2').map((n) => [n.k, n.len]);
+    const of = (x: Doc) =>
+      notesOf(x, 'all')
+        .filter((n) => n.id === 'g2')
+        .map((n) => [n.k, n.len]);
     expect(of(d)).toEqual([[4, 6]]); // one note, like its tile
     expect(crossesBarLine(d, 'g2')).toBe(true);
     expect(crossesBarLine(d, 'g1')).toBe(false);
@@ -212,5 +217,50 @@ describe('the notes', () => {
     const r = appendBars(d, 1);
     expect(checkInvariants(r.doc)).toEqual([]);
     expect(r.doc.meter.staves).toEqual(d.meter.staves);
+  });
+
+  it('with a melody the drum notes take real values (a pulse is no longer always an eighth)', () => {
+    // 4 beats of 4: 3 5 8
+    const d = docFrom(makeMeter(4, 1, 4), [3, 5, 8, '|']);
+    const vals = (x: Doc, real: boolean) =>
+      notesOf(x, 'all', real).map((n) => [n.k, n.len, n.vt, n.dotted, n.tie]);
+    // proportional: a pulse is an eighth (3 = dotted quarter, 5 = dotted quarter + quarter, 8 =
+    // two halves)
+    expect(vals(d, false)).toEqual([
+      [0, 3, 0, true, false],
+      [3, 3, 0, true, true],
+      [6, 2, 0, false, false],
+      [8, 4, -1, false, true],
+      [12, 4, -1, false, false],
+    ]);
+    // real: a dotted eighth, a sixteenth tied to a quarter, a half
+    expect(vals(d, true)).toEqual([
+      [0, 3, 1, true, false],
+      [3, 1, 2, false, true],
+      [4, 4, 0, false, false],
+      [8, 8, -1, false, false],
+    ]);
+    expect(realValues(d, 'all')).toBe(false); // no melody yet
+    const m = writeMelody(d, 0, 4, ['C5']).doc;
+    expect(realValues(m, 'all')).toBe(true);
+    expect(realValues(m, 'set')).toBe(true);
+    expect(realValues(m, 'off')).toBe(false);
+  });
+
+  it('real values: triplets at 3:1, and a stroke over a bar line is tied there', () => {
+    const d = docFrom(makeMeter(2, 1, 3), [1, 2, 3, '|']);
+    expect(notesOf(d, 'all', true).map((n) => [n.vt, n.tuplet])).toEqual([
+      [1, 3],
+      [0, 3],
+      [0, 0],
+    ]);
+    // 2 beats × 2 bars of 2: a 4 from pulse 2 crosses the bar line at 4
+    const e = docFrom(makeMeter(2, 2, 2), [2, 4, '|']);
+    const g2 = notesOf(e, 'all', true).filter((n) => n.id === 'g2');
+    expect(g2.map((n) => [n.k, n.len, n.tie])).toEqual([
+      [2, 2, true],
+      [4, 2, false],
+    ]);
+    expect(notesOf(e, 'all', false).filter((n) => n.id === 'g2')).toHaveLength(1);
   });
 });

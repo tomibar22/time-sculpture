@@ -1,19 +1,22 @@
 /**
  * The notation layer's staff, under the band of every row that has notes (engine/notation.ts):
  * two lines (the high drum above, the low one below), a guide at every pulse (beats stronger, bar
- * lines red), and each stroke as a note whose head sits on its pulse's tick. Only eighths,
- * quarters and halves, dotted or not; eighths in one tile are beamed; stems are a normal length.
+ * lines red), and each stroke as a note whose head sits on its pulse's tick. Without a melody
+ * only eighths, quarters and halves, dotted or not; with one, real values (sixteenths, tuplets
+ * with their number, wholes). Eighths and shorter in one tile are beamed.
  */
 import { barMap, notesOf } from '../engine';
 import type { Doc, ItemId, Note, StaffGuides } from '../engine';
 import type { Palette } from './colors';
-import { L, rowEndX, rowOf, rowX, staffY, STAFF_H } from './geometry';
+import { drumJoined, L, rowEndX, rowOf, rowX, staffY, STAFF_H } from './geometry';
 import type { Geo } from './geometry';
 
 /** The two lines, from the top of the staff. */
 export const STAFF_HIGH = 34;
 export const STAFF_LOW = 44;
 const STEM = 24;
+/** From one beam (or flag) to the next. */
+const BEAM_STEP = 5;
 /** Narrower pulses than this make the notes unreadable: the row says to zoom in instead. */
 const MIN_PULSE = 7;
 
@@ -44,7 +47,7 @@ export function noteSpots(g: Geo, doc: Doc): NoteSpot[] {
   if (!g.staff.some((h) => h)) return [];
   const { times } = g.grid;
   const out: NoteSpot[] = [];
-  for (const note of notesOf(doc, g.notes)) {
+  for (const note of notesOf(doc, g.notes, g.real)) {
     const t = times[note.k]!;
     const r = rowOf(g, t);
     if (!g.staff[r] || !readable(g, r)) continue;
@@ -155,23 +158,14 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
   );
   const stemX = (p: NoteSpot) => p.x + 4.4;
   const tops = new Map<NoteSpot, number>();
-  // beams: eighths back to back in one tile and one row, across beat lines too (user requests:
-  // every tile starts its own beam, so the tiles read in the notes; a beat line does not break it)
+  // beams: eighths and shorter back to back in one tile and one row, across beat lines too (user
+  // requests: every tile starts its own beam, so the tiles read in the notes; a beat line does not
+  // break it), a tuplet's inside its beat
   const groups: NoteSpot[][] = [];
   spots.forEach((p, i) => {
     const q = spots[i - 1];
     const last = groups[groups.length - 1];
-    if (
-      q &&
-      last &&
-      last.includes(q) &&
-      p.note.len === 1 &&
-      q.note.len === 1 &&
-      q.note.id === p.note.id &&
-      q.r === p.r &&
-      q.note.k + 1 === p.note.k
-    )
-      last.push(p);
+    if (q && last && last.includes(q) && q.r === p.r && drumJoined(q.note, p.note)) last.push(p);
     else groups.push([p]);
   });
   const ink = (p: NoteSpot) => {
@@ -180,23 +174,43 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
     if (s.playhead !== null && s.playhead >= t0 - EPS && s.playhead < t1 - EPS) return P.accent;
     return s.selection.has(p.note.id) ? P.sel : P.fg;
   };
+  /** Stems are longer under more beams or flags. */
+  const stemLen = (vt: number) => STEM + Math.max(0, vt - 2) * BEAM_STEP;
   for (const gr of groups) {
     if (gr.length > 1) {
-      const by = Math.min(...gr.map((p) => p.y)) - STEM;
+      const levels = Math.max(...gr.map((p) => p.note.vt));
+      const by = Math.min(...gr.map((p) => p.y)) - stemLen(levels);
       gr.forEach((p) => tops.set(p, by));
       c.fillStyle = gr.every((p) => ink(p) === ink(gr[0]!)) ? ink(gr[0]!) : P.fg;
-      c.fillRect(stemX(gr[0]!) - 0.7, by, stemX(gr[gr.length - 1]!) - stemX(gr[0]!) + 1.4, 3.4);
+      const beam = (x0: number, x1: number, lv: number) =>
+        c.fillRect(x0, by + lv * BEAM_STEP, x1 - x0, 3.4);
+      beam(stemX(gr[0]!) - 0.7, stemX(gr[gr.length - 1]!) + 0.7, 0);
+      // sixteenths and shorter: a beam more between neighbours that both have it, else a stub
+      // (to the right for the first note, else to the left)
+      for (let lv = 2; lv <= levels; lv++)
+        gr.forEach((p, i) => {
+          if (p.note.vt < lv) return;
+          const n = gr[i + 1];
+          const pv = gr[i - 1];
+          if (n && n.note.vt >= lv) beam(stemX(p) - 0.7, stemX(n) + 0.7, lv - 1);
+          else if (!pv || pv.note.vt < lv) {
+            const stub = Math.min(7, Math.abs(stemX((n ?? pv)!) - stemX(p)) / 2);
+            if (i === 0) beam(stemX(p) - 0.7, stemX(p) + stub, lv - 1);
+            else beam(stemX(p) - stub, stemX(p) + 0.7, lv - 1);
+          }
+        });
     } else {
       const p = gr[0]!;
-      tops.set(p, p.y - STEM);
-      if (p.note.len === 1) {
-        // a lone eighth: its flag
-        const top = p.y - STEM;
-        c.strokeStyle = ink(p);
-        c.lineWidth = 1.5;
+      const top = p.y - stemLen(p.note.vt);
+      tops.set(p, top);
+      // a lone eighth (or shorter): its flags
+      c.strokeStyle = ink(p);
+      c.lineWidth = 1.5;
+      for (let f = 0; f < p.note.vt; f++) {
+        const y = top + f * BEAM_STEP;
         c.beginPath();
-        c.moveTo(stemX(p), top);
-        c.bezierCurveTo(stemX(p) + 1.5, top + 5, stemX(p) + 8, top + 6, stemX(p) + 6, top + 13);
+        c.moveTo(stemX(p), y);
+        c.bezierCurveTo(stemX(p) + 1.5, y + 5, stemX(p) + 8, y + 6, stemX(p) + 6, y + 13);
         c.stroke();
       }
     }
@@ -204,15 +218,17 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
   for (const p of spots) {
     const col = ink(p);
     const top = tops.get(p)!;
-    const hollow = p.note.len >= 4;
+    const hollow = p.note.vt <= -1;
     c.strokeStyle = col;
     c.fillStyle = col;
-    // stem
-    c.lineWidth = 1.3;
-    c.beginPath();
-    c.moveTo(stemX(p), p.y - 1);
-    c.lineTo(stemX(p), top);
-    c.stroke();
+    // stem (a whole note has none)
+    if (p.note.vt > -2) {
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(stemX(p), p.y - 1);
+      c.lineTo(stemX(p), top);
+      c.stroke();
+    }
     // head, tilted like an engraved one
     c.save();
     c.translate(p.x, p.y);
@@ -257,6 +273,49 @@ export function drawStaff(c: CanvasRenderingContext2D, g: Geo, s: StaffState, P:
     c.quadraticCurveTo((x0 + x1) / 2, y + 6, x1, y);
     c.stroke();
   });
+  // tuplets (real values): the number over each tuplet beat's notes, with a bracket unless one
+  // beam holds them all
+  const tuplets: NoteSpot[][] = [];
+  for (const p of spots) {
+    if (!p.note.tuplet) continue;
+    const last = tuplets[tuplets.length - 1];
+    const q = last?.[last.length - 1];
+    if (q && q.r === p.r && q.note.beat === p.note.beat) last.push(p);
+    else tuplets.push([p]);
+  }
+  c.font = `italic 700 11px Georgia, 'Times New Roman', serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const tp of tuplets) {
+    const first = tp[0]!;
+    const last = tp[tp.length - 1]!;
+    const row = g.rows[first.r]!;
+    // the bracket spans the whole beat (the drum staff writes no rests, so it says how long the
+    // tuplet is), clipped to the row
+    const b = first.note.beat;
+    const tb0 = Math.max(times[pre[b]!]!, row.b0);
+    const tb1 = Math.min(times[pre[b + 1] ?? pre[b]!]!, row.b0 + row.nb);
+    const y = Math.min(...tp.map((p) => tops.get(p)!)) - 7;
+    const x0 = Math.min(first.x - 4, rowX(row, tb0) - 4);
+    const x1 = Math.max(stemX(last) + 2, rowX(row, tb1) - 6);
+    const cx = (x0 + x1) / 2;
+    const label = String(first.note.tuplet);
+    c.fillStyle = P.fg;
+    c.fillText(label, cx, y);
+    // one beam over the whole beat says it already
+    const span = tp.reduce((a, p) => a + p.note.len, 0);
+    const whole = span === (pre[b + 1] ?? 0) - pre[b]!;
+    const oneBeam = whole && tp.length > 1 && groups.some((gr) => tp.every((p) => gr.includes(p)));
+    if (!oneBeam && x1 - x0 > 14) {
+      const half = c.measureText(label).width / 2 + 3;
+      c.fillRect(x0, y, cx - half - x0, 1);
+      c.fillRect(cx + half, y, x1 - cx - half, 1);
+      c.fillRect(x0, y, 1, 4);
+      c.fillRect(x1 - 1, y, 1, 4);
+    }
+  }
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
   c.globalAlpha = 1;
 }
 
