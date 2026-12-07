@@ -134,7 +134,7 @@ export function warpRow(
   for (const r of rooms) if (r.k >= k0 && r.k <= k1) fixed[r.k - k0] = fixed[r.k - k0]! + r.px;
   const ons = onsets.filter((o) => o.k >= k0 && o.k < k1);
   let extra = new Array<number>(n + 1).fill(0);
-  let bw = width / Math.max(nb, EPS);
+  let bw: number;
   for (let pass = 0; pass < 4; pass++) {
     const total = fixed.reduce((a, v) => a + v, 0) + extra.reduce((a, v) => a + v, 0);
     bw = Math.max(1, (width - total) / Math.max(nb, EPS));
