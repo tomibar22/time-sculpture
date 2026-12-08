@@ -90,13 +90,13 @@ test('a tap on the staff picks the pitch by where it falls', async ({ page }) =>
   await page.keyboard.press('Home');
   await page.keyboard.press('KeyW');
   await expect(page.getByRole('group', { name: 'Pitch pad' })).toBeVisible();
-  // the staff of the first row: under the band (and no drum staff); its middle line is B4
+  // the staff of the first row: at its top, above the tiles (no drum staff); its middle line is B4
   const s = await score(page);
-  await tap(page, { x: s.x + s.w / 2, y: s.y + 4 + 103 + 56 });
+  await tap(page, { x: s.x + s.w / 2, y: s.y + 4 + 56 });
   await expect(page.locator('.pitch-now')).toHaveText(/B4/);
   // (the score may have scrolled to keep the caret in view)
   const s2 = await score(page);
-  await tap(page, { x: s2.x + s2.w / 2, y: s2.y + 4 + 103 + 56 - 8 });
+  await tap(page, { x: s2.x + s2.w / 2, y: s2.y + 4 + 56 - 8 });
   await expect(page.locator('.pitch-now')).toHaveText(/D5/);
 });
 

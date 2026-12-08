@@ -23,6 +23,7 @@ import {
   rowEndX,
   rowOf,
   rowStartingAt,
+  laneBottom,
   rowTop,
   rowX,
   segments,
@@ -1155,7 +1156,7 @@ function drawForm(c: CanvasRenderingContext2D, g: Geo, doc: Doc, P: Palette): vo
       const x0 = rowX(row, t0) + (r === ra ? 2 : 0);
       const x1 = rowX(row, t1) - (r === rb ? 2 : 0);
       const top = blockTop(g, r) + 2;
-      const bottom = rowTop(g, r) - g.names[r]! - 1;
+      const bottom = laneBottom(g, r) - 1;
       c.fillStyle = P.fg;
       c.fillRect(x0, top, x1 - x0, 1.5);
       if (r === ra) {

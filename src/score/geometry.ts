@@ -100,13 +100,13 @@ export interface Geo {
   /** Space under every row's band for totals (0 when the piece has none). */
   under: number;
   /**
-   * Per row: the staff of the notation layer right under its band (`STAFF_H`, or 0 in a row
-   * without notes: a row is taller only where it has notes).
+   * Per row: the staff of the notation layer right above its names line and tiles (`STAFF_H`, or
+   * 0 in a row without notes: a row is taller only where it has notes).
    */
   staff: number[];
   /** How notes are shown (the device's view): where set, everywhere, or not at all. */
   notes: NotesMode;
-  /** Per row: the melody's five-line staff under the drum staff (`MEL_H`, or 0). */
+  /** Per row: the melody's five-line staff above the drum staff (`MEL_H`, or 0). */
   mel: number[];
   /** How the melody's staff is shown (the device's view). */
   melody: NotesMode;
@@ -120,13 +120,15 @@ export interface Geo {
 /** Bottom of the band, from the top of a row's number line. */
 const BAND_END = L.numH + L.gap1 + L.tileH + L.bandGap + L.bandH;
 
-/** Height of the staff of the notation layer under a row's band (where it has notes). */
+/** Height of the staff of the notation layer above a row's tiles (where it has notes). */
 export const STAFF_H = 62;
 
 /** Height of the melody's staff (five lines in the middle, room for ledger lines and stems). */
 export const MEL_H = 112;
 /** The middle line of the melody's staff, from its top. */
 export const MEL_MID = 56;
+/** What the melody's staff gives up below when the drum staff is right under it. */
+const MEL_TUCK = 18;
 
 /** Height of one level of totals under the band. */
 export const TOTAL_H = 18;
@@ -156,7 +158,7 @@ export function geometry(
   fit = false,
   /** More brackets to hang under the band with the totals (the outline: beats). */
   extra: readonly { a: number; b: number }[] = [],
-  /** How notes are shown (the notation layer); rows with notes get a staff under the band. */
+  /** How notes are shown (the notation layer); rows with notes get a staff above the tiles. */
   notes: NotesMode = 'off',
   /** How the melody's staff is shown; rows with it get room for clefs, keys and accidentals. */
   melody: NotesMode = 'off',
@@ -192,9 +194,15 @@ export function geometry(
   });
   const staff = rows.map((r) => (staffOver(doc, notes, r.b0, r.b0 + r.nb) ? STAFF_H : 0));
   const grid = buildGrid(doc.meter);
-  const mel = rows.map((r) => (melodySpans(doc, melody, r.b0, r.b0 + r.nb).length ? MEL_H : 0));
+  const mel: number[] = rows.map((r) =>
+    melodySpans(doc, melody, r.b0, r.b0 + r.nb).length ? MEL_H : 0,
+  );
   if (mel.some((h) => h) || staff.some((h) => h))
     spaceRows(doc, grid, rows, mel, melody, staff, notes, real);
+  // over a drum staff the melody's room below its lines meets the drums' room for stems
+  mel.forEach((h, r) => {
+    if (h && staff[r]) mel[r] = h - MEL_TUCK;
+  });
   const tops: number[] = [L.top];
   for (let r = 0; r < rows.length; r++)
     tops.push(tops[r]! + stride + names[r]! + staff[r]! + mel[r]!);
@@ -384,8 +392,13 @@ export function rowStartingAt(g: Geo, t: number): number {
 /** Right edge x of a row. */
 export const rowEndX = (g: Geo, r: number) => rowX(g.rows[r]!, g.rows[r]!.b0 + g.rows[r]!.nb);
 
-/** Top of a row's number line (below its lane and names line, when there are any). */
-export const rowTop = (g: Geo, r: number) => g.tops[r]! + g.lane + g.names[r]!;
+/**
+ * Top of a row's number line. A row's block reads, from the top: its lane (endings,
+ * modulations), the melody's staff, the drum staff, the names line, then the beat numbers, the
+ * tiles and the band (user request: the notes stand above the tiles, the drums nearest them).
+ */
+export const rowTop = (g: Geo, r: number) =>
+  g.tops[r]! + g.lane + g.mel[r]! + g.staff[r]! + g.names[r]!;
 /** Top of a row's whole block: its lane (endings, modulations), then its names line. */
 export const blockTop = (g: Geo, r: number) => g.tops[r]!;
 /** A row's whole height, its lane, names line and the gap under it included. */
@@ -438,15 +451,13 @@ export function hit(g: Geo, x: number, y: number): Hit {
     // below the tiles: the band (and half the gap to the next row) paints subdivision, except
     // where totals hang under the band
     zone:
-      ry < L.numH + L.gap1 + L.tileH + 2
-        ? 'tiles'
-        : g.staff[r] && ry >= BAND_END && ry < BAND_END + g.staff[r]!
+      g.mel[r] && y >= melY(g, r) && y < melY(g, r) + g.mel[r]!
+        ? 'melody'
+        : g.staff[r] && y >= staffY(g, r) && y < staffY(g, r) + g.staff[r]!
           ? 'staff'
-          : g.mel[r] && ry >= BAND_END + g.staff[r]! && ry < BAND_END + g.staff[r]! + g.mel[r]!
-            ? 'melody'
-            : g.under &&
-                ry >= BAND_END + g.staff[r]! + g.mel[r]! &&
-                ry < BAND_END + g.staff[r]! + g.mel[r]! + g.under
+          : ry < L.numH + L.gap1 + L.tileH + 2
+            ? 'tiles'
+            : g.under && ry >= BAND_END && ry < BAND_END + g.under
               ? 'totals'
               : 'lane',
     beat,
@@ -626,11 +637,17 @@ export function hitTrimGrip(
 }
 
 /** Top of the totals under a row's band (level 0); level n is TOTAL_H × n lower. */
-export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + g.staff[r]! + g.mel[r]! + 2;
-/** Top of a row's staff (right under its band). */
-export const staffY = (g: Geo, r: number) => rowTop(g, r) + BAND_END;
-/** Top of a row's melody staff (under the drum staff). */
-export const melY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + g.staff[r]!;
+export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + 2;
+/** Top of a row's melody staff (right under its lane, above the drum staff). */
+export function melY(g: Geo, r: number): number {
+  return g.tops[r]! + g.lane;
+}
+/** Top of a row's drum staff (under the melody's, right above the names line and the tiles). */
+export function staffY(g: Geo, r: number): number {
+  return g.tops[r]! + g.lane + g.mel[r]!;
+}
+/** Bottom of a row's lane (endings, modulations), the top of whatever is under it. */
+export const laneBottom = (g: Geo, r: number) => g.tops[r]! + g.lane;
 
 /** The total whose bracket is under the pointer (index into meter.totals), or -1. */
 export function totalAt(g: Geo, doc: Doc, x: number, y: number): number {

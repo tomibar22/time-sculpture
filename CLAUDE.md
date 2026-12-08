@@ -1370,7 +1370,11 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   crosses (both by the stroke's onset; beat ties win). Default: one note, even over a bar line,
   like the tiles (user's choice). `crossesBarLine(doc, id)`. Each head sits **on its pulse's tick**.
 - **Drawing** (score/staff.ts): `geometry(…, notes)` gives rows with notes a staff of
-  `STAFF_H` (62) under the band (`g.staff[r]`, `staffY`; totals / outline go under it). Two
+  `STAFF_H` (62) **above the tiles** (`g.staff[r]`, `staffY`). **Staves stand above the tiles**
+  (user request): a row's block reads lane → melody staff → drum staff → names line → beat
+  numbers → tiles → band → totals / outline (`rowTop` = tops + lane + mel + staff + names;
+  `laneBottom` for lane hits; hit zones `'melody'` / `'staff'` are tested by y before the
+  tiles). Over a drum staff the melody's gives up `MEL_TUCK` (18) below its lines. Two
   lines (H / L), guides, beams within a beat and a row, natural stems, dots, accents, ties to the
   row's end when a stroke wraps; a row whose pulses are < 7 px says "Zoom in to read the notes".
   Notes sounding now are in the accent colour, selected ones in `--sel`. Printed in PDF / PNG.
@@ -1432,7 +1436,7 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   dots, ledgers, accidental columns, seconds, ties, rests, whole-bar rests, bar lines;
   sixteenth / thirty-second beams (`joined` in spacing.ts, stubs) and flags, tuplet numbers
   (a bracket unless one beam holds the beat). `MEL_H`
-  112 under the drum staff (`g.mel[r]`, `melY`, zone `'melody'`).
+  112 above the drum staff, right under the lane (`g.mel[r]`, `melY`, zone `'melody'`).
 - **Rows with the staff are spaced** (score/spacing.ts `warpRow`): knots per pulse (`row.kt`,
   `row.kx`, `row.kl` = where the room before a knot begins); room for clef/key, changes, bar
   lines, and each note's needs; the row's end stays. **Always use `rowX(row, t)` / `rowT(row, x)`**

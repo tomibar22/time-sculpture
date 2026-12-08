@@ -8,8 +8,8 @@ test.beforeEach(async ({ page }) => {
   await expectSeq(page, DEFAULT_SEQ);
 });
 
-/** Mirrors geometry: a row's staff starts under its band (top pad 4 + BAND_END 103). */
-const STAFF_TOP = 4 + 103;
+/** Mirrors geometry: a row's staff is its top (top pad 4), above the numbers and the tiles. */
+const STAFF_TOP = 4;
 const HIGH = 34;
 
 const strip = (page: Page) => page.locator('.stroke-strip button');

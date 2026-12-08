@@ -39,6 +39,7 @@ import {
   L,
   rowOf,
   MEL_MID,
+  laneBottom,
   melY,
   rowT,
   rowTop,
@@ -473,7 +474,7 @@ export function Score() {
       const box = cv.getBoundingClientRect();
       // writing the melody: its staff is what must be seen (on a phone, before the tiles)
       const sung = s.melodyInput && g.mel[r1]! > 0;
-      const top = box.top + (sung && r0 === r1 ? melY(g, r0) - 3 * SP : rowTop(g, r0)) - 8;
+      const top = box.top + (sung && r0 === r1 ? melY(g, r0) - 3 * SP : melY(g, r0)) - 8;
       const bottom = sung
         ? box.top + melY(g, r1) + g.mel[r1]! + 4
         : box.top + rowTop(g, r1) + L.numH + L.gap1 + L.tileH + 8; // the tiles
@@ -730,8 +731,13 @@ export function Score() {
     const sections = doc.meter.sections ?? [];
     for (let i = 0; i < sections.length; i++) {
       const p = xOf(g, sections[i]!.at);
-      const top = rowTop(g, p.r);
-      if (p.r === h.r && y >= blockTop(g, p.r) - 4 && y < top && x >= p.x - 4 && x <= p.x + 150) {
+      if (
+        p.r === h.r &&
+        y >= blockTop(g, p.r) - 4 &&
+        y < laneBottom(g, p.r) &&
+        x >= p.x - 4 &&
+        x <= p.x + 150
+      ) {
         setUi(
           sections[i]!.from === sections[i]!.to
             ? { meterDialog: { at: sections[i]!.at } }
@@ -740,7 +746,7 @@ export function Score() {
         return;
       }
     }
-    if (g.lane && doc.meter.bars && h.r === 0 && y < rowTop(g, 0) && x <= L.margin + 110) {
+    if (g.lane && doc.meter.bars && h.r === 0 && y < laneBottom(g, 0) && x <= L.margin + 110) {
       setUi({ meterDialog: { at: 0 } });
       return;
     }
@@ -795,7 +801,7 @@ export function Score() {
       return;
     }
     // a click on an ending's bracket (in the lane above a row) opens it for editing
-    if (g.lane && y < rowTop(g, h.r) - g.names[h.r]! && y >= blockTop(g, h.r)) {
+    if (g.lane && y < laneBottom(g, h.r) && y >= blockTop(g, h.r)) {
       const voltas = doc.meter.voltas ?? [];
       const row = g.rows[h.r]!;
       const t = rowT(row, x);

@@ -271,9 +271,9 @@ export function Help() {
             </p>
           </details>
           <details className="help-topic">
-            <summary>Notes under the tiles</summary>
+            <summary>Notes over the tiles</summary>
             <p>
-              <b>N</b> (or <b>Notes</b> in the tile bar) shows a small staff under the tiles you
+              <b>N</b> (or <b>Notes</b> in the tile bar) shows a small staff above the tiles you
               chose: every stroke a note whose head sits on its pulse, eighths, quarters and halves
               (dotted or not), a pulse always an eighth. Once the piece has a melody, the notes take
               real values like the melody’s staff (a pulse at 4:1 is a sixteenth, at 3:1 a triplet),

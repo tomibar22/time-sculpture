@@ -74,7 +74,7 @@ function OutlineButton() {
   );
 }
 
-/** The notes under the tiles on and off (⌥N): where set, or everywhere when none is set. */
+/** The notes above the tiles on and off (⌥N): where set, or everywhere when none is set. */
 function NotesViewButton() {
   const mode = useUiStore((s) => s.notes);
   return (
@@ -86,7 +86,7 @@ function NotesViewButton() {
       data-testid="notes-view"
       title={
         mode === 'off'
-          ? 'Notes (⌥N): show the notes under the tiles'
+          ? 'Notes (⌥N): show the notes above the tiles'
           : mode === 'all'
             ? 'Notes (⌥N): shown under every row. Tap to hide them.'
             : 'Notes (⌥N): shown where they are set (N). Tap to hide them.'
