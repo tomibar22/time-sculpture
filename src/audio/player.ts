@@ -2,6 +2,7 @@ import {
   mutedAt,
   barMap,
   buildGrid,
+  nearestPulse,
   clickHeard,
   EPS,
   nextPulse,
@@ -160,6 +161,18 @@ function melodyStarts(meter: Meter): Map<number, PulseNote> {
   return m;
 }
 
+const arrivalsCache = new WeakMap<Meter, Set<number>>();
+/** Is there an arrival on the 1 at pulse k (inside the piece)? */
+function arrivesAt(meter: Meter, k: number): boolean {
+  let set = arrivalsCache.get(meter);
+  if (!set) {
+    const grid = buildGrid(meter);
+    set = new Set((meter.arrivals ?? []).map((t) => nearestPulse(grid, t)));
+    arrivalsCache.set(meter, set);
+  }
+  return set.has(k);
+}
+
 function schedule(): void {
   if (endAt !== null) return;
   const ui = useUiStore.getState();
@@ -264,6 +277,8 @@ function schedule(): void {
     } else if (sound !== 'off' && heard)
       playClick(next, click, ui.ticks, ui.click || ui.stage || hush);
     const dur = span(ev.t0, ev.t1);
+    // an arrival on a 1 inside the piece: a deep stroke there
+    if (sound === 'all' && !hush && !muted && arrivesAt(doc.meter, ev.k)) playArrival(next);
     // the notation layer: where notes are shown, a group plays its own strokes and drums
     // (a half-pulse stroke begins in the middle of its pulse)
     const strokes = ui.stage ? undefined : strokeStarts(doc, ui.notes).get(ev.k);

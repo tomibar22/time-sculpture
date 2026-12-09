@@ -14,6 +14,7 @@
  */
 import { buildGrid, EPS, nearestPulse } from './grid';
 import { fail, report } from './report';
+import { barMap } from './sections';
 import { isPitchName } from './pitch';
 import type {
   ClefChange,
@@ -38,6 +39,8 @@ export interface Form {
   voltas: readonly Volta[];
   /** Section ends (double bar lines), placed like end signs. */
   doubleBars: readonly number[];
+  /** Arrivals on a 1 inside the piece: points, placed like start signs (never at 0 or the end). */
+  arrivals?: readonly number[];
   /** Totals ride along with the form: they are spans of time that snap and move the same way. */
   totals: readonly Total[];
   /** Muted stretches: spans like totals, but merged into disjoint ones. */
@@ -59,6 +62,7 @@ export const formOf = (m: Meter): Form => ({
   repeatEnds: m.repeatEnds ?? [],
   voltas: m.voltas ?? [],
   doubleBars: m.doubleBars ?? [],
+  arrivals: m.arrivals ?? [],
   totals: m.totals ?? [],
   mutes: m.mutes ?? [],
   staves: m.staves ?? [],
@@ -220,6 +224,7 @@ export function withForm(
     voltas: _v,
     totals: _t,
     doubleBars: _d,
+    arrivals: _ar,
     mutes: _m,
     staves: _st,
     tied: _ti,
@@ -239,6 +244,7 @@ export function withForm(
   void _k;
   void _c;
   void _d;
+  void _ar;
   void _s;
   void _e;
   void _v;
@@ -271,6 +277,13 @@ export function withForm(
     if (k <= 0 || k > grid.TS) continue;
     const t = grid.times[k]!;
     if (!doubles.length || t - doubles[doubles.length - 1]! > EPS) doubles.push(t);
+  }
+
+  const arrivals: number[] = [];
+  for (const k of (form.arrivals ?? []).map((t) => snap(map(t))).sort((x, y) => x - y)) {
+    if (k <= 0 || k >= grid.TS) continue;
+    const t = grid.times[k]!;
+    if (!arrivals.length || t - arrivals[arrivals.length - 1]! > EPS) arrivals.push(t);
   }
 
   const voltas: Volta[] = [];
@@ -385,6 +398,7 @@ export function withForm(
     ...(ends.length ? { repeatEnds: ends } : {}),
     ...(voltas.length ? { voltas } : {}),
     ...(doubles.length ? { doubleBars: doubles } : {}),
+    ...(arrivals.length ? { arrivals } : {}),
     ...(totals.length ? { totals } : {}),
   };
 }
@@ -532,6 +546,28 @@ export const doubleBarAt = (doc: Doc, k: number) => {
   return t !== undefined && (doc.meter.doubleBars ?? []).some((x) => same(x, t));
 };
 
+/**
+ * An arrival on the 1 at pulse k (a bar line inside the piece: not the very start, not the end,
+ * whose arrival is `Doc.arrival`), or remove the one there.
+ */
+export function toggleArrivalAt(doc: Doc, k: number): OpResult {
+  const t = at(doc, k);
+  const grid = buildGrid(doc.meter);
+  if (t === undefined || !Number.isInteger(k) || k <= 0 || k >= grid.TS)
+    return { doc, report: fail('out-of-range') };
+  if (!barMap(doc.meter).barStarts.some((b) => Math.abs(b - t) < EPS))
+    return { doc, report: fail('out-of-range') };
+  const cur = doc.meter.arrivals ?? [];
+  const next = cur.some((x) => same(x, t)) ? cur.filter((x) => !same(x, t)) : [...cur, t];
+  return { doc: withMeterForm(doc, { arrivals: next }), report: report() };
+}
+
+/** Is there an arrival on the 1 at pulse k (inside the piece)? */
+export const arrivalAt = (doc: Doc, k: number) => {
+  const t = at(doc, k);
+  return t !== undefined && (doc.meter.arrivals ?? []).some((x) => same(x, t));
+};
+
 /** How many times the passage that ends at pulse k is played (2…12). */
 export function setRepeatTimes(doc: Doc, k: number, times: number): OpResult {
   const t = at(doc, k);
@@ -621,6 +657,11 @@ export function formErrors(meter: Meter): string[] {
   prev = 0;
   for (const t of meter.doubleBars ?? []) {
     if (!(t > prev + EPS) || t > g.NB + EPS || !onPulse(t)) errs.push(`bad double bar ${t}`);
+    prev = t;
+  }
+  prev = 0;
+  for (const t of meter.arrivals ?? []) {
+    if (!(t > prev + EPS) || t > g.NB - EPS || !onPulse(t)) errs.push(`bad arrival ${t}`);
     prev = t;
   }
   prev = -1;

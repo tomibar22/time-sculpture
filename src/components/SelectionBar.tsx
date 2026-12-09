@@ -23,6 +23,9 @@ import {
   addBarAtStart,
   addBarAtEnd,
   setArrivalShape,
+  arrivalPlace,
+  arrivedAt,
+  toggleArrivalAt,
   selectAll,
   duplicateRange,
   setPlayStart,
@@ -592,7 +595,7 @@ function CaretBar() {
             Bar after
           </button>
         )}
-        {caret === gridNow.TS && <ArrivalButton />}
+        {arrivalPlace(caret) && <ArrivalButton caret={caret!} />}
         {chordTarget() && (
           <button
             type="button"
@@ -1018,21 +1021,19 @@ function TransposeButton() {
 
 /**
  * At the very end: the arrival on the 1 after it (user request: the 1 a phrase lands on is a
- * moment, not a tile). Pressed when on.
+ * moment, not a tile): at any bar line, and at the very end (the 1 after the piece). Pressed when on.
  */
-function ArrivalButton() {
-  const arrival = useDocStore((s) => E.arrivalOf(s.doc));
+function ArrivalButton({ caret }: { caret: number }) {
+  useDocStore((s) => s.version);
   return (
-    <>
-      <button
-        type="button"
-        aria-pressed={arrival !== 'off'}
-        title="Show and hear the 1 it arrives on after the end (J)"
-        onClick={() => setArrivalShape(arrival === 'off' ? 'beat' : 'off')}
-      >
-        Arrive on 1
-      </button>
-    </>
+    <button
+      type="button"
+      aria-pressed={arrivedAt(caret)}
+      title="Show and hear the 1 a phrase arrives on, here (J)"
+      onClick={() => toggleArrivalAt(caret)}
+    >
+      Arrive on 1
+    </button>
   );
 }
 

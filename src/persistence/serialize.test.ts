@@ -16,6 +16,7 @@ import {
   setColors,
   setAccents,
   setArrival,
+  toggleArrivalAt,
   setStrokes,
   toggleSpan,
   setKey,
@@ -216,6 +217,12 @@ describe('chords', () => {
     expect(saved.start[1]).toEqual({ pulses: 3, accent: true });
     const back = fromSaved(JSON.parse(JSON.stringify(saved)));
     expect(back.doc.accents?.[back.doc.items[1]!.id]).toBe(true);
+  });
+  it('arrivals on a 1 inside the piece are saved and come back', () => {
+    const d = toggleArrivalAt(doc, 15).doc; // the 1 of bar 2 (4 + 3 + 4 + 4 pulses in)
+    const saved = toSaved(d, 'Arriving inside', settings);
+    expect(saved.arrivals).toEqual([4]);
+    expect(fromSaved(JSON.parse(JSON.stringify(saved))).doc.meter.arrivals).toEqual([4]);
   });
   it('the arrival on the 1 after the end is saved and comes back', () => {
     const saved = toSaved(setArrival(doc, 'bar'), 'Arriving', settings);

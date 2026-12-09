@@ -916,6 +916,14 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
 
   drawForm(c, g, doc, P);
   if (g.ghost) drawArrival(c, g, s, P);
+  for (const t of doc.meter.arrivals ?? []) {
+    if (s.reveal && t > s.reveal.b + EPS_D) continue;
+    const p = xOf(g, t);
+    if (s.view && (blockTop(g, p.r) - 40 > s.view.y1 || blockTop(g, p.r + 1) + 40 < s.view.y0))
+      continue;
+    const near = s.playhead !== null && s.playhead >= t - EPS_D && s.playhead < t + 0.25;
+    arrivalMark(c, g, p.r, p.x, near, P);
+  }
 
   if (s.loop && s.playhead !== null) {
     // the practice loop: a bracket over the number row at both ends
@@ -991,9 +999,28 @@ function drawArrival(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: Palet
       for (let j = 1; j < d; j++) c.fillRect(x + (j * bw) / d - 0.6, by + 2, 1.2, L.bandH * 0.4);
   }
   c.globalAlpha = 1;
-  // the 1: a red disc in the number row, a line through the tiles and the band, a round head
-  const landed = s.playhead !== null && s.playhead >= g.grid.NB - EPS_D;
+  arrivalMark(c, g, r, x0, s.playhead !== null && s.playhead >= g.grid.NB - EPS_D, P);
+}
+
+/**
+ * The mark of an arrival on a 1 at x in row r: a red disc with "1" in the number row, a line
+ * through the tiles and the band, a round head (a stroke with no length) ringed in the card
+ * colour; with a glow while it sounds (`landed`).
+ */
+function arrivalMark(
+  c: CanvasRenderingContext2D,
+  g: Geo,
+  r: number,
+  x0: number,
+  landed: boolean,
+  P: Palette,
+): void {
+  const top = rowTop(g, r);
+  const ty = tileY(g, r);
+  const by = bandY(g, r);
   const mid = ty + L.tileH / 2;
+  c.textBaseline = 'alphabetic';
+  c.textAlign = 'center';
   c.fillStyle = P.land;
   c.beginPath();
   c.arc(x0, top + 9.5, 8.5, 0, Math.PI * 2);

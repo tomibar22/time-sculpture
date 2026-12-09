@@ -414,8 +414,13 @@ export function useKeyboard() {
           return;
         }
       }
-      // J: the arrival on the 1 after the end (⇧J: one beat or the whole next bar)
-      if (k === 'j') return void (e.preventDefault(), toggleArrival(e.shiftKey));
+      // J: an arrival on the 1 at the caret / where the selection ends / after the end
+      // (⇧J: the one after the end shows one beat or the whole next bar)
+      if (k === 'j') {
+        e.preventDefault();
+        const region = selectedRegion();
+        return toggleArrival(e.shiftKey, region ? region.b : useUiStore.getState().caret);
+      }
       // the panels: ⇧F fill (browse), L land, K the metronome (practice, click pattern, mix)
       if (k === 'f' && e.shiftKey) return void (e.preventDefault(), openFill('browse'));
       if (k === 'l' && !e.shiftKey) return void (e.preventDefault(), openFill('land'));

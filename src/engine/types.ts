@@ -91,6 +91,13 @@ export interface Meter {
    */
   readonly doubleBars?: readonly number[];
   /**
+   * Arrivals on a 1 inside the piece (user request: a phrase lands on the 1 of any bar, and that
+   * 1 is a moment, not a tile): times in beats (0 < t < total, on bar lines, ascending). Drawn as
+   * a red line with a round head on that 1 and heard as a deep stroke. The 1 after the end is
+   * `Doc.arrival`.
+   */
+  readonly arrivals?: readonly number[];
+  /**
    * Totals: brackets under the score over [a, b) (beats, on pulses) that show how many pulses
    * they hold, to show the larger division a run of groups makes ("3 3 2" → 8). Ascending by a.
    */

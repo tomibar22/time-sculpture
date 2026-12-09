@@ -32,7 +32,9 @@ import {
   toggleRepeatStartAt,
   toggleTotalOver,
   toggleMuteOver,
-  toggleArrival,
+  toggleArrivalAt,
+  arrivalPlace,
+  arrivedAt,
   mutedOver,
   toggleRepeatOver,
   repeatedOver,
@@ -261,6 +263,23 @@ function Menu({ menu }: { menu: ContextMenuState }) {
           run: () => toggleDoubleBarAt(end),
         };
       })(),
+      ...(() => {
+        // the 1 the music arrives on: this bar's, and the one after it
+        const a = pulsesOfBars(bars.a).a;
+        const end = pulsesOfBars(bars.b).b;
+        const out: Row[] = [];
+        if (arrivalPlace(a))
+          out.push({
+            label: arrivedAt(a) ? 'No arrival on its 1' : 'Arrive on its 1',
+            run: () => toggleArrivalAt(a),
+          });
+        if (arrivalPlace(end))
+          out.push({
+            label: arrivedAt(end) ? 'No arrival on the 1 after it' : 'Arrive on the 1 after it',
+            run: () => toggleArrivalAt(end),
+          });
+        return out;
+      })(),
       'sep',
       removeBars,
     ];
@@ -358,6 +377,15 @@ function Menu({ menu }: { menu: ContextMenuState }) {
         hint: '\\',
         run: () => toggleDoubleBarAt(selectedRegion()?.b ?? null),
       },
+      ...(region && arrivalPlace(region.b)
+        ? ([
+            {
+              label: arrivedAt(region.b) ? 'No arrival after it' : 'Arrive on the 1 after it',
+              hint: 'J',
+              run: () => toggleArrivalAt(region.b),
+            },
+          ] satisfies Row[])
+        : []),
       {
         label: 'Ending…',
         hint: 'V',
@@ -418,6 +446,15 @@ function Menu({ menu }: { menu: ContextMenuState }) {
         hint: '\\',
         run: () => toggleDoubleBarAt(r.b),
       },
+      ...(arrivalPlace(r.b)
+        ? ([
+            {
+              label: arrivedAt(r.b) ? 'No arrival after it' : 'Arrive on the 1 after it',
+              hint: 'J',
+              run: () => toggleArrivalAt(r.b),
+            },
+          ] satisfies Row[])
+        : []),
       { label: 'Ending…', hint: 'V', run: () => openVolta(r) },
       { label: 'Subdivision…', hint: 'B', run: openSubdivision },
       'sep',
@@ -461,13 +498,12 @@ function Menu({ menu }: { menu: ContextMenuState }) {
           startPlayback(grid.times[k]!);
         },
       },
-      ...(k >= grid.TS
+      ...(arrivalPlace(k)
         ? ([
             {
-              label:
-                E.arrivalOf(doc) === 'off' ? 'Arrive on the 1 after it' : 'No arrival after it',
+              label: arrivedAt(k) ? 'No arrival on this 1' : 'Arrive on this 1',
               hint: 'J',
-              run: () => toggleArrival(),
+              run: () => toggleArrivalAt(k),
             },
           ] satisfies Row[])
         : []),

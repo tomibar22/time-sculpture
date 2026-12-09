@@ -676,7 +676,7 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   D duplicate · Z undo · Y or ⇧⌘Z redo · ⌘A / ⇧A select all · Esc clear · 1–9 type · ⌘C/X/V ·
   ⌥←/→ trim end · ⌥⇧←/→ trim start · B brush · Enter line break · P phrase mark · T modulate ·
   [ ] repeat signs · V ending · +/− on an end sign: times · F stage · G total · ⇧P name mark ·
-  H random tile colour · ⇧H its size's colour · E accent · J arrive on the 1 after the end.
+  H random tile colour · ⇧H its size's colour · E accent · J arrive on the 1 (at the caret, where the selection ends, or after the end).
 - Toasts for anything non-obvious, with Undo (the words stay while the pill fades out): a small pill (0.8rem), 1.5 s, or 3 s with a button
   (user request: they were too big and stayed too long); the button keeps a ≥ 44 px hit area. aria-live announcements. Touch targets ≥ 44 px.
 - Pointer Events; `touch-action: pan-y` on the canvas (a vertical swipe scrolls the page and
@@ -900,11 +900,23 @@ overrides.
 - Heard: `playArrival` (voices.ts, a deep accented stroke) where the play order reaches the end
   of the piece (each time it comes round, and the stage's play-once landing); not in a practice
   loop, not with "silent 1", only when everything sounds.
-- UI: "Arrive on 1" (pressed when on; "Show the bar / one beat" under More) in the caret bar with the
-  caret at the very end; "Arrive on the 1 after it" in the caret menu there; keys **J** (on /
+- UI (the end): "Arrive on 1" (pressed when on; "Show the bar / one beat" under More) in the caret
+  bar with the caret at the very end; "Arrive on the 1 after it" in the caret menu there; keys **J** (on /
   off) and **⇧J** (beat ↔ bar; `toggleArrival`, `setArrivalShape` in actions.ts). Land's "Last
   tile on the 1" at the very end of the piece turns it on (one undo step, `landingResult`).
-- File: `arrival` ('beat' | 'bar'). e2e `arrival.spec.ts`; test `arrival.test.ts`.
+- **On the 1 of any bar** (user request: not only after the end): `meter.arrivals` (beats, on
+  bar lines, 0 < t < end) ride in `Form` like section ends (snapped / moved / cut by every meter
+  op; `insertBars` / `removeBars` move them as starts; `formErrors` checks them).
+  `toggleArrivalAt(doc, k)` / `arrivalAt` (form.ts) refuse a pulse that is not a bar line. Drawn
+  by `arrivalMark` (draw.ts) where the 1 is (`xOf`: the start of the row that holds it), glowing
+  for a moment as the playhead passes; heard as `playArrival` at that pulse (player
+  `arrivesAt`), not where muted or the tiles are hushed. Actions (actions.ts): `arrivalPlace(k)`
+  'end' | 'inside' | null, `arrivedAt`, `toggleArrivalAt(k)` (the end → `Doc.arrival`). The caret
+  bar's "Arrive on 1" shows at every bar line; J works at the caret or where the selection
+  ends; menus: caret "Arrive on this 1", tiles / range "Arrive on the 1 after it", the bar page
+  "Arrive on its 1" / "… the 1 after it".
+- File: `arrival` ('beat' | 'bar'), `arrivals` (beats). e2e `arrival.spec.ts`; test
+  `arrival.test.ts`. Not in MusicXML / MIDI yet.
 
 ### Context menu and removing bars (user request: bar deletion was not intuitive)
 

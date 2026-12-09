@@ -628,11 +628,65 @@ export function setArrivalShape(a: E.Arrival): void {
   toast(ARRIVAL_SAID[a], { undo: true });
 }
 
-/** J: the arrival on the 1 after the piece, on or off (⇧J: one beat ↔ the whole bar). */
-export function toggleArrival(shape = false): void {
+/** Is pulse k a bar line where an arrival can be marked (inside the piece, or its end)? */
+export function arrivalPlace(k: number | null): 'end' | 'inside' | null {
+  if (k === null) return null;
+  const d = doc();
+  const grid = E.buildGrid(d.meter);
+  if (k === grid.TS) return 'end';
+  if (k <= 0 || k > grid.TS) return null;
+  const t = grid.times[k]!;
+  return E.barMap(d.meter).barStarts.some((b) => Math.abs(b - t) < 1e-9) ? 'inside' : null;
+}
+
+/** Is there an arrival on the 1 at pulse k (the end counts)? */
+export function arrivedAt(k: number | null): boolean {
+  const place = arrivalPlace(k);
+  if (place === 'end') return E.arrivalOf(doc()) !== 'off';
+  return place === 'inside' && E.arrivalAt(doc(), k!);
+}
+
+/**
+ * An arrival on the 1 at pulse k, or take it away (user request: on any bar's 1). At the very
+ * end it is the 1 after the piece (`Doc.arrival`); elsewhere k must be a bar line.
+ */
+export function toggleArrivalAt(k: number | null): void {
+  const place = arrivalPlace(k);
+  if (place === 'end') return setArrivalShape(E.arrivalOf(doc()) === 'off' ? 'beat' : 'off');
+  if (place !== 'inside') {
+    sfx.nope();
+    return void toast(
+      k === 0
+        ? 'The 1 at the very start is the one the piece comes round to: mark it at the very end'
+        : 'An arrival goes on a 1: put the caret on a bar line',
+    );
+  }
+  const had = E.arrivalAt(doc(), k!);
+  const r = E.toggleArrivalAt(doc(), k!);
+  if (!r.report.ok) return void sfx.nope();
+  run(r, { label: had ? 'no arrival' : 'arrival', select: 'keep' });
+  toast(had ? 'No arrival on this 1' : `It arrives on the 1 of ${describeBarAt(k!)}`, {
+    undo: true,
+  });
+}
+
+/** "bar 3": the bar that begins at pulse k. */
+function describeBarAt(k: number): string {
+  const d = doc();
+  const t = E.buildGrid(d.meter).times[k]!;
+  const i = E.barMap(d.meter).barStarts.findIndex((b) => Math.abs(b - t) < 1e-9);
+  return `bar ${i + 1}`;
+}
+
+/**
+ * J: an arrival on the 1 where the caret is, or where the selection ends; with nothing there, the
+ * 1 after the end. ⇧J: the 1 after the end shows one beat or the whole next bar.
+ */
+export function toggleArrival(shape = false, k: number | null = uiState().caret): void {
   const a = E.arrivalOf(doc());
   if (shape) return setArrivalShape(a === 'bar' ? 'beat' : 'bar');
-  setArrivalShape(a === 'off' ? 'beat' : 'off');
+  if (k === null) return setArrivalShape(a === 'off' ? 'beat' : 'off');
+  toggleArrivalAt(k);
 }
 
 /* ------------------------------------------------------------------ bars before the beginning */
