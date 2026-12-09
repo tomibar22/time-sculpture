@@ -22,6 +22,7 @@ import {
   toggleRepeatStartAt,
   addBarAtStart,
   addBarAtEnd,
+  setArrivalShape,
   selectAll,
   duplicateRange,
   setPlayStart,
@@ -591,6 +592,7 @@ function CaretBar() {
             Bar after
           </button>
         )}
+        {caret === gridNow.TS && <ArrivalButton />}
         {chordTarget() && (
           <button
             type="button"
@@ -614,6 +616,7 @@ function CaretBar() {
         {more && (
           <>
             <span className="selbar-sep" aria-hidden="true" />
+            {caret === gridNow.TS && <ArrivalShapeButton />}
             <button
               type="button"
               title="Start a new row here (Enter)"
@@ -1009,6 +1012,41 @@ function TransposeButton() {
       onClick={() => set({ transposeDialog: true })}
     >
       Transpose…
+    </button>
+  );
+}
+
+/**
+ * At the very end: the arrival on the 1 after it (user request: the 1 a phrase lands on is a
+ * moment, not a tile). Pressed when on.
+ */
+function ArrivalButton() {
+  const arrival = useDocStore((s) => E.arrivalOf(s.doc));
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={arrival !== 'off'}
+        title="Show and hear the 1 it arrives on after the end (J)"
+        onClick={() => setArrivalShape(arrival === 'off' ? 'beat' : 'off')}
+      >
+        Arrive on 1
+      </button>
+    </>
+  );
+}
+
+/** Under More, with the arrival on: show the whole next bar, or only its first beat (⇧J). */
+function ArrivalShapeButton() {
+  const arrival = useDocStore((s) => E.arrivalOf(s.doc));
+  if (arrival === 'off') return null;
+  return (
+    <button
+      type="button"
+      title="Show the whole next bar, or only its first beat (⇧J)"
+      onClick={() => setArrivalShape(arrival === 'bar' ? 'beat' : 'bar')}
+    >
+      {arrival === 'bar' ? 'Show one beat' : 'Show the bar'}
     </button>
   );
 }

@@ -915,6 +915,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
   if (s.outline?.length) drawOutline(c, g, s.outline, (doc.meter.totals ?? []).length, P);
 
   drawForm(c, g, doc, P);
+  if (g.ghost) drawArrival(c, g, s, P);
 
   if (s.loop && s.playhead !== null) {
     // the practice loop: a bracket over the number row at both ends
@@ -940,6 +941,83 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     c.fillStyle = end && s.stage ? P.land : P.fg;
     c.fillRect(p.x - w / 2, ty - (s.stage ? 8 : 4), w, L.tileH + (s.stage ? 16 : 8));
   }
+}
+
+/**
+ * The arrival on the 1 after the piece (`Doc.arrival`, user request: the 1 a phrase lands on is a
+ * moment, not a tile): after the last row's end, the next bar's first beat (or its whole bar) as
+ * a faint outline with faint numbers and ticks, and on the 1 a red line through the tiles with a
+ * round head (a stroke with no length) and the "1" in a red disc.
+ */
+function drawArrival(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: Palette): void {
+  const gh = g.ghost!;
+  const { r, x0, x1, beats } = gh;
+  if (s.view && (blockTop(g, r) - 40 > s.view.y1 || blockTop(g, r + 1) + 40 < s.view.y0)) return;
+  const sd = s.doc.meter.subdivision;
+  const bm = barMap(s.doc.meter);
+  const top = rowTop(g, r);
+  const ty = tileY(g, r);
+  const by = bandY(g, r);
+  const bw = (x1 - x0) / beats;
+  // what comes after: an outline only, for the bed and the band
+  c.save();
+  c.setLineDash([3, 4]);
+  c.lineWidth = 1;
+  c.strokeStyle = P.faint;
+  c.globalAlpha = 0.7;
+  rr(c, x0 + 4, ty + 0.5, Math.max(0, x1 - x0 - 4.5), L.tileH - 1, 12);
+  c.stroke();
+  rr(c, x0 + 4, by + 0.5, Math.max(0, x1 - x0 - 4.5), L.bandH - 1, 7);
+  c.stroke();
+  c.restore();
+  // its beats: numbers and ticks, faint (the 1 is drawn below)
+  c.textBaseline = 'alphabetic';
+  c.textAlign = 'center';
+  for (let i = 0; i < beats; i++) {
+    const x = x0 + i * bw;
+    const d = Math.max(1, sd[i] ?? 1);
+    if (i > 0) {
+      c.globalAlpha = 0.4;
+      c.fillStyle = P.muted;
+      c.font = `500 ${bw >= 24 ? 13 : 11}px ${MONO}`;
+      if (bw >= 15) c.fillText(String((bm.beatInBar[i] ?? i) + 1), x, top + 14);
+      c.fillStyle = P.faint;
+      c.fillRect(x - 0.6, ty + 6, 1.2, L.tileH - 12);
+      c.fillRect(x - 0.6, by + 2, 1.2, L.bandH - 4);
+    }
+    c.globalAlpha = 0.35;
+    c.fillStyle = P.muted;
+    if (bw / d >= 3)
+      for (let j = 1; j < d; j++) c.fillRect(x + (j * bw) / d - 0.6, by + 2, 1.2, L.bandH * 0.4);
+  }
+  c.globalAlpha = 1;
+  // the 1: a red disc in the number row, a line through the tiles and the band, a round head
+  const landed = s.playhead !== null && s.playhead >= g.grid.NB - EPS_D;
+  const mid = ty + L.tileH / 2;
+  c.fillStyle = P.land;
+  c.beginPath();
+  c.arc(x0, top + 9.5, 8.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = P.card;
+  c.font = `700 11px ${MONO}`;
+  c.fillText('1', x0, top + 13.5);
+  c.fillStyle = P.land;
+  rr(c, x0 - 1.5, ty - 3, 3, by + L.bandH - ty + 3, 1.5);
+  c.fill();
+  if (landed) {
+    // landed (the stage holds the end for a moment): a glow round the head
+    c.globalAlpha = 0.3;
+    c.beginPath();
+    c.arc(x0, mid, 17, 0, Math.PI * 2);
+    c.fill();
+    c.globalAlpha = 1;
+  }
+  c.beginPath();
+  c.arc(x0, mid, 7, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = P.card;
+  c.lineWidth = 2;
+  c.stroke();
 }
 
 /** Text cut to a width with an ellipsis. */

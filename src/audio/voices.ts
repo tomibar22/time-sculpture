@@ -79,6 +79,14 @@ function woodblock(t: number, f: number, gain: number): void {
  * the stroke is the breath of the skin (noise). `seconds` is how long the group lasts: long
  * groups ring a little longer.
  */
+/**
+ * The arrival on the 1 after the piece (Doc.arrival): a stroke with no length of its own, deep and
+ * open, with the accent's boom under it.
+ */
+export function playArrival(t: number): void {
+  playGroup(t, 9, 0.7, 1.1, true, true);
+}
+
 export function playGroup(
   t: number,
   n: number,

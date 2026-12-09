@@ -611,6 +611,30 @@ export function toggleMuteOver(region: { a: number; b: number } | null): void {
   toast(had ? `${what} sounds again` : `${what} muted: nothing sounds there`);
 }
 
+/* ------------------------------------------------------------------ the arrival on the 1 */
+
+const ARRIVAL_SAID: Record<E.Arrival, string> = {
+  off: 'No arrival after the end',
+  beat: 'It arrives on the 1 after the end',
+  bar: 'It arrives on the 1 of the next bar (the whole bar shown)',
+};
+
+/** Show the arrival on the 1 after the piece as a beat, a whole bar, or not at all (one undo step). */
+export function setArrivalShape(a: E.Arrival): void {
+  const before = doc();
+  const next = E.setArrival(before, a);
+  if (next === before) return;
+  useDocStore.getState().commit(next, a === 'off' ? 'no arrival' : 'arrival');
+  toast(ARRIVAL_SAID[a], { undo: true });
+}
+
+/** J: the arrival on the 1 after the piece, on or off (⇧J: one beat ↔ the whole bar). */
+export function toggleArrival(shape = false): void {
+  const a = E.arrivalOf(doc());
+  if (shape) return setArrivalShape(a === 'bar' ? 'beat' : 'bar');
+  setArrivalShape(a === 'off' ? 'beat' : 'off');
+}
+
 /* ------------------------------------------------------------------ bars before the beginning */
 
 /** Add a bar before the beginning, as open space to write an opening in; the caret goes there. */

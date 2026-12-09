@@ -32,6 +32,7 @@ import {
   toggleRepeatStartAt,
   toggleTotalOver,
   toggleMuteOver,
+  toggleArrival,
   mutedOver,
   toggleRepeatOver,
   repeatedOver,
@@ -460,6 +461,16 @@ function Menu({ menu }: { menu: ContextMenuState }) {
           startPlayback(grid.times[k]!);
         },
       },
+      ...(k >= grid.TS
+        ? ([
+            {
+              label:
+                E.arrivalOf(doc) === 'off' ? 'Arrive on the 1 after it' : 'No arrival after it',
+              hint: 'J',
+              run: () => toggleArrival(),
+            },
+          ] satisfies Row[])
+        : []),
       'sep',
       {
         label: E.hasMarkAt(doc, k) ? 'Remove the phrase mark' : 'Phrase mark',

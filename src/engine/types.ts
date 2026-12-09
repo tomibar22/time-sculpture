@@ -215,7 +215,17 @@ export interface Doc {
    * merge).
    */
   readonly strokes?: Readonly<Record<ItemId, readonly number[]>>;
+  /**
+   * The arrival (user request): the phrase lands on the 1 after the piece, and that 1 is a moment,
+   * not a tile. Shown after the end as the next bar's first beat ('beat') or its whole bar
+   * ('bar'), with a mark on the 1, and heard as a deep stroke there. 'off' (or absent) = none.
+   * Carried by the store's commit (`carryArrival`); the length of the piece is not changed.
+   */
+  readonly arrival?: Arrival;
 }
+
+/** How the arrival on the 1 after the piece is shown (see `Doc.arrival`). */
+export type Arrival = 'off' | 'beat' | 'bar';
 
 export type FailReason =
   | 'no-room'

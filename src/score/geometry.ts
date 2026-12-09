@@ -1,4 +1,5 @@
 import {
+  arrivalBeats,
   buildGrid,
   clamp,
   barMap,
@@ -115,6 +116,11 @@ export interface Geo {
   /** Each total's stacking level (0 = right under the band), index by index. */
   totalLevels: number[];
   grid: Grid;
+  /**
+   * The arrival on the 1 after the piece (`Doc.arrival`): drawn after the last row's end, from
+   * x0 (the 1) to x1, over `beats` beats; null when the piece has none.
+   */
+  ghost: { r: number; x0: number; x1: number; beats: number } | null;
 }
 
 /** Bottom of the band, from the top of a row's number line. */
@@ -174,10 +180,13 @@ export function geometry(
     manual: r.manual,
     bw: 0,
   }));
-  const widest = Math.max(...rows.map((r) => r.nb));
+  // the arrival after the end takes room in the last row, as if its beats were written there
+  const ghostBeats = arrivalBeats(doc);
+  const span = (r: number) => rows[r]!.nb + (r === rows.length - 1 ? ghostBeats : 0);
+  const widest = Math.max(...rows.map((_, r) => span(r)));
   const bw = (width - 2 * L.margin) / widest;
   // fitted rows stretch to the full width; otherwise every row shares one beat width
-  for (const row of rows) row.bw = fit ? (width - 2 * L.margin) / row.nb : bw;
+  rows.forEach((row, r) => (row.bw = fit ? (width - 2 * L.margin) / span(r) : bw));
   const lane = needsLane(doc) ? LANE_H : 0;
   // totals first, then the extra brackets (their levels follow, index by index)
   const totalLv = totalLevels([...(doc.meter.totals ?? []), ...extra]);
@@ -203,6 +212,13 @@ export function geometry(
   mel.forEach((h, r) => {
     if (h && staff[r]) mel[r] = h - MEL_TUCK;
   });
+  let ghost: Geo['ghost'] = null;
+  if (ghostBeats > 0) {
+    const r = rows.length - 1;
+    const last = rows[r]!;
+    const x0 = rowX(last, last.b0 + last.nb);
+    ghost = { r, x0, x1: x0 + ghostBeats * (last.pw ?? last.bw), beats: ghostBeats };
+  }
   const tops: number[] = [L.top];
   for (let r = 0; r < rows.length; r++)
     tops.push(tops[r]! + stride + names[r]! + staff[r]! + mel[r]!);
@@ -226,6 +242,7 @@ export function geometry(
     real: realValues(doc, melody, real),
     totalLevels: totalLv,
     grid,
+    ghost,
   };
 }
 

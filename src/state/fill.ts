@@ -201,7 +201,13 @@ function landingResult(l: E.PatternLanding): { r: E.OpResult; b: number } | null
     sounds.push({ n: k, kind: l.on1 ? 'sound' : 'rest' });
     return { r: E.fillRange(d, start, region.b, sounds), b: region.b };
   }
-  return { r: E.fillRange(d, start, region.b + shift, sounds), b: region.b };
+  const r = E.fillRange(d, start, region.b + shift, sounds);
+  // the last tile "on the 1" at the very end of the piece is the arrival there: shown and heard
+  // (user request), in the same undo step
+  const atEnd = l.on1 && shift === 0 && region.b >= E.buildGrid(d.meter).TS;
+  if (atEnd && r.report.ok && E.arrivalOf(r.doc) === 'off')
+    return { r: { ...r, doc: E.setArrival(r.doc, 'beat') }, b: region.b };
+  return { r, b: region.b };
 }
 
 /** Land a pattern: show it in the score, ending where the region ends (not written). */

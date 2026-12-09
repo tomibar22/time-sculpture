@@ -38,7 +38,10 @@ export function Help() {
               what was written moves on with it, still landing on 1. To go on after the end, put the
               caret at the very end (End) and tap Bar after (or + Bar at the end): what was written
               stays where it is and the new bar is open to write in. (The Bars stepper adds bars in
-              the middle, in the open space.)
+              the middle, in the open space.) When a phrase arrives on the 1 after it, that 1 is not
+              a tile: with the caret at the very end tap Arrive on 1 (or press J). The 1 is shown
+              after the end with a red mark, and a deep stroke sounds there each time the piece
+              comes round; Show the bar (under More, or ⇧J) shows the whole next bar.
             </p>
           </details>
           <details className="help-topic">
@@ -708,6 +711,10 @@ export function Help() {
                     <kbd>U</kbd>
                   </dt>
                   <dd>mute: nothing sounds there</dd>
+                  <dt>
+                    <kbd>J</kbd> <kbd>⇧J</kbd>
+                  </dt>
+                  <dd>arrive on the 1 after the end · one beat or the whole bar</dd>
                   <dt>
                     <kbd>O</kbd>
                   </dt>

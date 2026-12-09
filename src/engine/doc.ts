@@ -12,7 +12,7 @@ import {
   MIN_CYCLES,
   MIN_SUBDIVISION,
 } from './grid';
-import type { Doc, Group, GroupKind, Item, ItemId, Meter, RowSize, Space } from './types';
+import type { Arrival, Doc, Group, GroupKind, Item, ItemId, Meter, RowSize, Space } from './types';
 import { barMap, isFree } from './sections';
 import { SPACE_ID } from './types';
 
@@ -437,6 +437,34 @@ export function carryColors(prev: Doc, next: Doc): Doc {
   const n = Object.keys(colors).length;
   if (next.colors && n === Object.keys(next.colors).length) return next;
   return withColors(next, colors);
+}
+
+/* ------------------------------------------------------------------ the arrival */
+
+/** How the arrival on the 1 after the piece is shown ('off' when none). */
+export const arrivalOf = (doc: Doc): Arrival => doc.arrival ?? 'off';
+
+/** Show the arrival as the next bar's first beat, its whole bar, or not at all. */
+export function setArrival(doc: Doc, arrival: Arrival): Doc {
+  return arrivalOf(doc) === arrival ? doc : { ...doc, arrival };
+}
+
+/** The arrival is carried over an edit like chords: the new doc's own, else the old one's. */
+export function carryArrival(prev: Doc, next: Doc): Doc {
+  if (next.arrival !== undefined || prev.arrival === undefined) return next;
+  return { ...next, arrival: prev.arrival };
+}
+
+/**
+ * How many beats the arrival takes after the end of the piece (0 = none): one beat, or the
+ * first bar of the piece (the bar the music would come round to).
+ */
+export function arrivalBeats(doc: Doc): number {
+  const a = arrivalOf(doc);
+  if (a === 'off') return 0;
+  if (a === 'beat') return 1;
+  const NB = doc.meter.subdivision.length;
+  return Math.max(1, Math.min(NB, Math.round(barMap(doc.meter).barStarts[1] ?? NB)));
 }
 
 /* ------------------------------------------------------------------ accents */

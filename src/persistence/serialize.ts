@@ -130,6 +130,11 @@ export interface SavedPiece {
     ends: { atBeat: number; times: number }[];
     endings: { fromBeat: number; toBeat: number; passes: number[] }[];
   };
+  /**
+   * The arrival (optional): the phrase lands on the 1 after the piece, shown as the next bar's
+   * first beat ('beat') or its whole bar ('bar'), and heard there. The length is not changed.
+   */
+  arrival?: 'beat' | 'bar';
   /** The phrase as written from the top; the open space comes next. */
   start: FileGroup[];
   /** The phrase as written to the end; it ends exactly on the next beat 1. */
@@ -255,6 +260,7 @@ export function toSaved(
           },
         }
       : {}),
+    ...(doc.arrival && doc.arrival !== 'off' ? { arrival: doc.arrival } : {}),
     start: doc.items.slice(0, si).map(fg),
     ending: doc.items.slice(si + 1).map(fg),
     layout: {
@@ -446,11 +452,13 @@ export function fromSaved(raw: unknown): Parsed {
   const hasColors = Object.keys(colors).length > 0;
   const hasAccents = Object.keys(accents).length > 0;
   const hasStrokes = Object.keys(strokes).length > 0;
-  return hasChords || hasColors || hasAccents || hasStrokes
+  const arrival = p.arrival === 'beat' || p.arrival === 'bar' ? p.arrival : null;
+  return hasChords || hasColors || hasAccents || hasStrokes || arrival
     ? {
         ...parsed,
         doc: {
           ...parsed.doc,
+          ...(arrival ? { arrival } : {}),
           ...(hasStrokes ? { strokes } : {}),
           ...(hasChords ? { chords } : {}),
           ...(hasColors ? { colors } : {}),

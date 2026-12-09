@@ -56,7 +56,12 @@ import { openColor, randomColor, resetColor } from '../state/tileColors';
 import { MAX_TEMPO, MIN_TEMPO } from '../state/defaults';
 import { closeFill, fillRegion, openFill } from '../state/fill';
 import { openMenuAtSelection } from '../score/menu';
-import { deleteBarsHere, toggleDoubleBarAt, toggleRepeatOver } from '../state/actions';
+import {
+  deleteBarsHere,
+  toggleArrival,
+  toggleDoubleBarAt,
+  toggleRepeatOver,
+} from '../state/actions';
 import { toggleOverview, zoomStep } from '../state/zoom';
 import { buildStep, buildTo, enterStage, exitStage, setBuild } from '../state/stage';
 
@@ -409,6 +414,8 @@ export function useKeyboard() {
           return;
         }
       }
+      // J: the arrival on the 1 after the end (⇧J: one beat or the whole next bar)
+      if (k === 'j') return void (e.preventDefault(), toggleArrival(e.shiftKey));
       // the panels: ⇧F fill (browse), L land, K the metronome (practice, click pattern, mix)
       if (k === 'f' && e.shiftKey) return void (e.preventDefault(), openFill('browse'));
       if (k === 'l' && !e.shiftKey) return void (e.preventDefault(), openFill('land'));

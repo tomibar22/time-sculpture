@@ -15,7 +15,7 @@ import {
 import type { Meter, PulseNote, Span } from '../engine';
 import { useDocStore, useUiStore } from '../state/store';
 import { audioNow, ensureAudio } from './context';
-import { playClick, playGroup, playHidden, playPicked, playPitch } from './voices';
+import { playClick, playArrival, playGroup, playHidden, playPicked, playPitch } from './voices';
 
 /**
  * Lookahead scheduler. It walks beat-time T (not pulse indices), asking the engine for the next
@@ -183,6 +183,17 @@ function schedule(): void {
     // the end of this stretch: finish it, then go on to the next one (back to 1 after the last)
     if (T >= s.b - EPS || ev.t0 >= s.b - EPS || ev.t0 < T - EPS) {
       next += Math.max(0, span(T, s.b));
+      // the arrival (Doc.arrival): the end of the piece is the 1 it lands on, a deep stroke there
+      if (
+        seg + 1 >= plan.length &&
+        s.b >= doc.meter.subdivision.length - EPS &&
+        doc.arrival &&
+        doc.arrival !== 'off' &&
+        sound === 'all' &&
+        !ui.loop &&
+        !(ui.silentOne && !ui.stage)
+      )
+        playArrival(next);
       if (once && seg + 1 >= plan.length) {
         // the last stretch is over: land on 1 and stop there (a selection that ends before the
         // end of the piece just stops)

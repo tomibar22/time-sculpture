@@ -676,7 +676,7 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
   D duplicate · Z undo · Y or ⇧⌘Z redo · ⌘A / ⇧A select all · Esc clear · 1–9 type · ⌘C/X/V ·
   ⌥←/→ trim end · ⌥⇧←/→ trim start · B brush · Enter line break · P phrase mark · T modulate ·
   [ ] repeat signs · V ending · +/− on an end sign: times · F stage · G total · ⇧P name mark ·
-  H random tile colour · ⇧H its size's colour · E accent.
+  H random tile colour · ⇧H its size's colour · E accent · J arrive on the 1 after the end.
 - Toasts for anything non-obvious, with Undo (the words stay while the pill fades out): a small pill (0.8rem), 1.5 s, or 3 s with a button
   (user request: they were too big and stayed too long); the button keeps a ≥ 44 px hit area. aria-live announcements. Touch targets ≥ 44 px.
 - Pointer Events; `touch-action: pan-y` on the canvas (a vertical swipe scrolls the page and
@@ -885,6 +885,26 @@ Tile text colour is picked per size colour by contrast (`inkFor`). Light --land/
 were darkened from the prototype to meet WCAG AA for text.
 Radii: panels 20 px, controls 12 px, tiles 9 px. Theme: follows system; `data-theme` on `<html>`
 overrides.
+
+### The arrival on the 1 (user request: the 1 a phrase lands on is a moment, not a tile)
+
+- `doc.arrival` 'off' | 'beat' | 'bar' (engine/doc.ts `arrivalOf`, `setArrival`, `arrivalBeats`;
+  carried by the store's commit like chords: `carryArrival`). It changes no item and not the
+  length: the piece still ends where it lands; the arrival only shows and sounds that 1.
+- Drawn after the last row's end (`Geo.ghost {r, x0, x1, beats}`: the last row gets room for one
+  beat, or for the piece's first bar, as if written there; fitted rows count it too):
+  `drawArrival` in draw.ts = a dashed outline of the next beat(s) with faint numbers and ticks,
+  and on the 1 a red line through tiles and band, a round red head (a stroke with no length,
+  ringed in the card colour; a glow while the stage holds the landing) and "1" in a red disc.
+  Printed too. A tap there puts the caret at the end (the row's gutter rule).
+- Heard: `playArrival` (voices.ts, a deep accented stroke) where the play order reaches the end
+  of the piece (each time it comes round, and the stage's play-once landing); not in a practice
+  loop, not with "silent 1", only when everything sounds.
+- UI: "Arrive on 1" (pressed when on; "Show the bar / one beat" under More) in the caret bar with the
+  caret at the very end; "Arrive on the 1 after it" in the caret menu there; keys **J** (on /
+  off) and **⇧J** (beat ↔ bar; `toggleArrival`, `setArrivalShape` in actions.ts). Land's "Last
+  tile on the 1" at the very end of the piece turns it on (one undo step, `landingResult`).
+- File: `arrival` ('beat' | 'bar'). e2e `arrival.spec.ts`; test `arrival.test.ts`.
 
 ### Context menu and removing bars (user request: bar deletion was not intuitive)
 

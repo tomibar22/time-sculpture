@@ -15,6 +15,7 @@ import {
   setChord,
   setColors,
   setAccents,
+  setArrival,
   setStrokes,
   toggleSpan,
   setKey,
@@ -215,6 +216,16 @@ describe('chords', () => {
     expect(saved.start[1]).toEqual({ pulses: 3, accent: true });
     const back = fromSaved(JSON.parse(JSON.stringify(saved)));
     expect(back.doc.accents?.[back.doc.items[1]!.id]).toBe(true);
+  });
+  it('the arrival on the 1 after the end is saved and comes back', () => {
+    const saved = toSaved(setArrival(doc, 'bar'), 'Arriving', settings);
+    expect(saved.arrival).toBe('bar');
+    expect(fromSaved(JSON.parse(JSON.stringify(saved))).doc.arrival).toBe('bar');
+    // none: not written, and none read back
+    expect(toSaved(setArrival(doc, 'off'), 'Plain', settings).arrival).toBeUndefined();
+    expect(fromSaved(JSON.parse(JSON.stringify(toSaved(doc, 'P', settings)))).doc.arrival).toBe(
+      undefined,
+    );
   });
   it('the notation layer is saved: strokes on their groups, where notes show and tie', () => {
     let d = setStrokes(doc, doc.items[1]!.id, [1, -2]);
