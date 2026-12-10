@@ -35,6 +35,9 @@ test.beforeEach(async ({ page }) => {
   await expectSeq(page, DEFAULT_SEQ);
 });
 
+// a recording is kept when a test here fails (CI uploads test-results/)
+test.use({ trace: 'retain-on-failure' });
+
 test('one line: its own zoom, scrolls sideways, and back to rows without touching the music', async ({
   page,
   hasTouch,
