@@ -341,6 +341,7 @@ cycle downbeat, beat click, optional soft ticks, a drum stroke per sounding grou
   (pinch centre / tapped point / caret-range-selection if on screen / top visible row) and
   `restoreAnchor` scrolls after the new layout (in Score's draw). Smooth scrolls in flight are
   stopped first.
+- (The one-line view has its own zoom: see One line.)
 - Overview `ui.overview` (not saved): the closest level ≥ the zoom (up to 64 bars,
   `OVERVIEW_LEVELS`) at which everything fits above the dock (`overviewPer` in Score.tsx); the
   score scrolls to the top. A tap in it dives back to the zoom around that point (no edit);
@@ -350,6 +351,36 @@ cycle downbeat, beat click, optional soft ticks, a drum stroke per sounding grou
   pinch), ⌥= ⌥− ⌥0, and − + ⤢ in `.score-head` (on phones beside the settings summary; on
   wider screens right above the score). `ZoomHud` shows the level briefly. Far out, per-pulse
   guides and ticks are skipped when a pulse is < 3 px.
+
+### One line (user request: phrases over the bar lines, unbroken; score/LineMap.tsx)
+
+- A second view, not replacing rows: `ui.scoreView` 'rows' | 'line' (device pref), toggled by
+  ⌥L, the line-and-arrows button in the zoom group (`data-testid="line-view"`, hidden on phones
+  for room) and "The score: Rows | One line" in the settings (`ScoreViewField` in Toolbar.tsx).
+  `setScoreView` keeps the focus (caret / selection / top) at the same place on the screen.
+- `geometry(…, line)` (last argument = beat width): one row [0, NB), breaks / row sizes /
+  modulation rows ignored, `g.line`, `g.w` = the whole line (≥ the screen). Staves make room by
+  **growing** the line (`warpRow(…, grow)`), not by squeezing beats. Fit rows is hidden.
+- Zoom of its own: `ui.lineZoom` = bars across the screen (`LINE_LEVELS`, up to 16; `lineBeatWidth`);
+  `viewLevels` / `levelText` ("2 bars across") in state/zoom.ts. The overview fits the piece
+  across the screen. Anchors carry a client `x` (`view.ts`), restored with `scrollLeft`.
+- DOM (Score.tsx): `.score-wrap.line` › `.score-view` (edge fades `more-left/right`, the sticky
+  margin canvas `.line-margin`: clef + key at the left edge, `drawLineMargin` in melody.ts; the
+  "Bars 3–5 of 32" pill `.line-where` while scrolled by hand) › `.score-scroll` (overflow-x,
+  scrollbar hidden; `view.scroller`). The paint canvas covers the screen ± one screen sideways
+  (`painted.x0/x1`, `DrawState.view.x0/x1`; draw.ts culls beats, pulses and tiles outside).
+- `LineMap` (`data-testid="line-map"`, role slider): the piece in miniature with the window on
+  screen, playhead, caret / selection; press = go there, drag the window, ← → a bar, Page Up /
+  Down a screen. Redrawn through `notifyLine()` (after every paint and scroll).
+- Playing: the music moves under the playhead at `LEAD` (30 %) of the screen (rAF glide, so loops
+  and build steps glide); a swipe / wheel / the map pauses following for `HAND_MS` (2.5 s). The
+  stage follows the same way (a build's newest group).
+- Keep-in-view also scrolls sideways (and keeps the map above the dock); drags auto-scroll near
+  the line's edges. ↑ ↓ move the caret a bar (`caretRow`). Breaks show as a small ↵ (accent).
+- Touch on one line: `touch-action: pan-x pan-y`; a swipe scrolls (`claim` → 'scroll' unless the
+  finger took hold of something selected); select by holding a finger on the numbers / open
+  space then dragging (the hold locks the touch), or the knobs; a held tile still moves.
+- e2e `line.spec.ts`, unit `line.test.ts`.
 
 ### Metric modulation (engine/sections.ts, ops/sections.ts)
 
@@ -675,7 +706,7 @@ pieces: [{id, updated, piece}]}`; "Open a file" restores it additively (unchange
 - Keys: Space play/stop · ⇧Space loop the selection / play from the caret · ⇧V vary · ? help · ←/→ move · Delete remove · M merge · S split ·
   D duplicate · Z undo · Y or ⇧⌘Z redo · ⌘A / ⇧A select all · Esc clear · 1–9 type · ⌘C/X/V ·
   ⌥←/→ trim end · ⌥⇧←/→ trim start · B brush · Enter line break · P phrase mark · T modulate ·
-  [ ] repeat signs · V ending · +/− on an end sign: times · F stage · G total · ⇧P name mark ·
+  [ ] repeat signs · V ending · +/− on an end sign: times · F stage · ⌥L one line · G total · ⇧P name mark ·
   H random tile colour · ⇧H its size's colour · E accent · J arrive on the 1 (at the caret, where the selection ends, or after the end).
 - Toasts for anything non-obvious, with Undo (the words stay while the pill fades out): a small pill (0.8rem), 1.5 s, or 3 s with a button
   (user request: they were too big and stayed too long); the button keeps a ≥ 44 px hit area. aria-live announcements. Touch targets ≥ 44 px.
