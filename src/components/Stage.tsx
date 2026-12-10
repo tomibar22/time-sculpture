@@ -108,7 +108,7 @@ export function Stage() {
     if (!build || useUiStore.getState().playing) return reveal();
     // a click anywhere but on the controls reveals the next group (near the bottom while the
     // controls are hidden, it brings them back instead)
-    if ((e.target as HTMLElement).closest('.stage-bar, button, input, label')) return;
+    if ((e.target as HTMLElement).closest('.stage-bar, button, input, label, .line-map')) return;
     if (!shown && e.clientY > window.innerHeight - BAR_ZONE) return reveal();
     buildStep(1);
     hideSoon();

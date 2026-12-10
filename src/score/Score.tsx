@@ -16,8 +16,9 @@ import { outlineMarks } from '../state/outline';
 import { flipNote } from '../state/notation';
 import { noteAt } from './staff';
 import { diveAt, zoomStep } from '../state/zoom';
-import { OVERVIEW_LEVELS, zoomLevels } from './rows';
-import { anchorAtPoint, restoreAnchor, view } from './view';
+import { lineBeatWidth, OVERVIEW_LEVELS, zoomLevels } from './rows';
+import { anchorAtPoint, LEAD, restoreAnchor, view } from './view';
+import { LineMap, notifyLine } from './LineMap';
 import { openMenuAt } from './menu';
 import { useDocStore, useUiStore } from '../state/store';
 import type { BuildDir } from '../state/store';
@@ -25,6 +26,7 @@ import { buildReveal } from '../state/stage';
 import { readPalette } from './colors';
 import type { Palette } from './colors';
 import { pitchAtStep } from '../state/melody';
+import { drawLineMargin } from './melody';
 import { SP } from './spacing';
 import { drawScore } from './draw';
 import {
@@ -43,6 +45,7 @@ import {
   melY,
   rowT,
   rowTop,
+  rowX,
   slotAt,
   totalAt,
   xOf,
@@ -50,6 +53,8 @@ import {
 import type { Geo } from './geometry';
 
 const LONG_PRESS_MS = 450;
+/** After the line was scrolled by hand, following what plays waits this long. */
+const HAND_MS = 2500;
 /** How long a group's entrance lasts in a stage build. */
 const POP_MS = 650;
 const reveal = (doc: Doc, step: number, dir: BuildDir) => {
@@ -150,8 +155,17 @@ export function Score() {
    * Safari stops at about 16.7 million pixels), so a piece may have any number of bars.
    */
   const paintRef = useRef<HTMLCanvasElement>(null);
-  /** The stretch of the score (CSS px from its top) the paint canvas holds now. */
-  const painted = useRef({ y0: 0, y1: 0 });
+  /** The stretch of the score (CSS px from its top and left) the paint canvas holds now. */
+  const painted = useRef({ y0: 0, y1: 0, x0: 0, x1: 0 });
+  /** The one-line view: the element that scrolls sideways, and the fades at its edges. */
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const whereRef = useRef<HTMLDivElement>(null);
+  /** The one-line view's margin: the clef and key at its left edge once the start is gone. */
+  const marginRef = useRef<HTMLCanvasElement>(null);
+  const line = useUiStore((st) => st.scoreView === 'line');
+  /** The line was scrolled by hand (a swipe, the wheel, the map): following waits until then. */
+  const handUntil = useRef(0);
   /** Practice: the tiles are silent this time round, and look it. */
   const hushed = useUiStore((st) => st.hushed);
   const gesture = useRef<Gesture | null>(null);
@@ -198,8 +212,19 @@ export function Score() {
     const s = ui();
     const doc = activeDoc();
     // the overview fits everything above the dock; otherwise the zoom (bars per row)
-    const per = s.overview ? overviewPer(width.current, doc, s.perRow, s.fitRows) : s.perRow;
-    view.overviewPer = s.overview ? per : null;
+    const line = s.scoreView === 'line';
+    const per =
+      s.overview && !line ? overviewPer(width.current, doc, s.perRow, s.fitRows) : s.perRow;
+    view.overviewPer = s.overview && !line ? per : null;
+    // one line: the zoom is bars across the screen; the overview fits the whole piece across it
+    const lineBw = !line
+      ? null
+      : s.overview
+        ? Math.max(
+            0.5,
+            (width.current - 2 * L.margin) / (E.buildGrid(doc.meter).NB + E.arrivalBeats(doc) || 1),
+          )
+        : lineBeatWidth(width.current, L.margin, doc.meter.beatsPerCycle, s.lineZoom);
     const outline = s.outline && !s.stage ? outlineMarks(doc, selectedRegion()) : null;
     const g = geometry(
       width.current,
@@ -210,35 +235,45 @@ export function Score() {
       s.overview ? 'off' : s.notes,
       s.overview ? 'off' : s.melody,
       s.notesReal,
+      lineBw,
     );
     geo.current = g;
     view.geo = g;
     view.canvas = cv;
+    const sc = scrollRef.current;
+    view.scroller = line ? sc : null;
     const pc = paintRef.current;
     if (!pc) return;
     const dpr = window.devicePixelRatio || 1;
     if (cv.style.height !== `${g.h}px`) cv.style.height = `${g.h}px`;
+    const cssW = line ? `${g.w}px` : '';
+    if (cv.style.width !== cssW) cv.style.width = cssW;
     // after a zoom: keep the point that was in focus where it was on the screen
     restoreAnchor(g, cv);
-    // paint what is on screen, and as much again above and below it
+    // paint what is on screen, and as much again above and below it (one line: and as much
+    // again left and right of it)
     const box = cv.getBoundingClientRect();
     const vh = window.innerHeight;
     const y0 = Math.max(0, Math.floor(-box.top - vh));
     const y1 = Math.max(y0 + 1, Math.min(g.h, Math.ceil(vh - box.top + vh)));
-    painted.current = { y0, y1 };
-    const W = Math.round(g.w * dpr);
+    const vw = sc?.clientWidth ?? g.w;
+    const sl = line && sc ? sc.scrollLeft : 0;
+    const x0 = line ? Math.max(0, Math.floor(sl - vw)) : 0;
+    const x1 = line ? Math.max(x0 + 1, Math.min(g.w, Math.ceil(sl + 2 * vw))) : g.w;
+    painted.current = { y0, y1, x0, x1 };
+    const W = Math.round((x1 - x0) * dpr);
     const H = Math.round((y1 - y0) * dpr);
     if (pc.width !== W || pc.height !== H) {
       pc.width = W;
       pc.height = H;
     }
-    pc.style.width = `${g.w}px`;
+    pc.style.width = `${x1 - x0}px`;
     pc.style.height = `${y1 - y0}px`;
-    pc.style.left = `${cv.offsetLeft}px`;
+    pc.style.left = `${cv.offsetLeft + x0}px`;
     pc.style.top = `${cv.offsetTop + y0}px`;
     const c = pc.getContext('2d');
     if (!c) return;
-    c.setTransform(dpr, 0, 0, dpr, 0, -y0 * dpr);
+    c.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
     palette.current ??= readPalette();
     const now = performance.now();
     const flashAlpha = s.flash.until > now ? (s.flash.until - now) / 1600 : 0;
@@ -307,6 +342,11 @@ export function Score() {
       palette.current,
     );
     if (flashAlpha > 0 || popAlpha > 0 || sweep !== null) request();
+    if (line) {
+      edges();
+      margin();
+    }
+    notifyLine();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -395,6 +435,7 @@ export function Score() {
       mq.removeEventListener('change', retheme);
       mo.disconnect();
       cancelAnimationFrame(frame.current);
+      frame.current = 0; // else no frame is ever asked for again (a remount)
     };
   }, [request]);
 
@@ -475,16 +516,30 @@ export function Score() {
       // writing the melody: its staff is what must be seen (on a phone, before the tiles)
       const sung = s.melodyInput && g.mel[r1]! > 0;
       const top = box.top + (sung && r0 === r1 ? melY(g, r0) - 3 * SP : melY(g, r0)) - 8;
+      // one line: the map under it too (it is the line's scrollbar), when there is room
+      const map = g.line ? document.querySelector('.line-map')?.getBoundingClientRect() : null;
       const bottom = sung
         ? box.top + melY(g, r1) + g.mel[r1]! + 4
-        : box.top + rowTop(g, r1) + L.numH + L.gap1 + L.tileH + 8; // the tiles
+        : map
+          ? map.bottom + 4
+          : box.top + rowTop(g, r1) + L.numH + L.gap1 + L.tileH + 8; // the tiles
       const dock = document.querySelector<HTMLElement>('.dock');
       const limit = window.innerHeight - (dock?.offsetHeight ?? 0) - 8;
       let dy = bottom > limit ? bottom - limit : 0;
       if (top - dy < 8) dy = top - 8; // when it cannot all fit, its first row wins
-      if (Math.abs(dy) < 2) return;
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollBy({ top: dy, behavior: still ? 'auto' : 'smooth' });
+      if (Math.abs(dy) >= 2) window.scrollBy({ top: dy, behavior: still ? 'auto' : 'smooth' });
+      // one line: sideways too, with a little room around it (its start wins when it is wider)
+      const sc = scrollRef.current;
+      if (!g.line || !sc) return;
+      const row = g.rows[0]!;
+      const sb = sc.getBoundingClientRect();
+      const xa = box.left + rowX(row, t(span.a));
+      const xb = box.left + rowX(row, t(span.b));
+      const pad = Math.min(56, sb.width * 0.15);
+      let dx = xb > sb.right - pad ? xb - (sb.right - pad) : 0;
+      if (xa - dx < sb.left + pad) dx = xa - (sb.left + pad);
+      if (Math.abs(dx) >= 2) sc.scrollBy({ left: dx, behavior: still ? 'auto' : 'smooth' });
     };
     const soon = () => {
       cancelAnimationFrame(raf);
@@ -582,6 +637,167 @@ export function Score() {
     });
   }, []);
 
+  /* ---------------------------------------------------------------- the one-line view */
+  /** Fades at the line's edges say there is more to the left or right. */
+  const edges = () => {
+    const sc = scrollRef.current;
+    const el = viewRef.current;
+    if (!sc || !el) return;
+    const left = sc.scrollLeft > 2;
+    const right = sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2;
+    el.classList.toggle('more-left', left);
+    el.classList.toggle('more-right', right);
+  };
+  /** The clef and the key in force at the line's left edge, once its start has scrolled away. */
+  const margin = () => {
+    const mc = marginRef.current;
+    const g = geo.current;
+    const sc = scrollRef.current;
+    const cv = canvasRef.current;
+    if (!mc || !g?.line || !sc || !cv) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = 120;
+    const H = Math.ceil(g.h);
+    if (mc.width !== W * dpr || mc.height !== H * dpr) {
+      mc.width = W * dpr;
+      mc.height = H * dpr;
+      mc.style.width = `${W}px`;
+      mc.style.height = `${H}px`;
+    }
+    const c = mc.getContext('2d');
+    if (!c) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
+    let used = 0;
+    if (sc.scrollLeft > L.margin && !ui().overview) {
+      palette.current ??= readPalette();
+      const t = E.clamp(rowT(g.rows[0]!, sc.scrollLeft + L.margin), 0, g.grid.NB - 1e-6);
+      used = drawLineMargin(c, g, activeDoc(), t, cv.offsetTop, palette.current, () => request());
+    }
+    // the clef stands where the left fade would be
+    viewRef.current?.classList.toggle('margin-on', used > 0);
+  };
+  /** While the line is scrolled by hand, a quiet label says which bars are in view. */
+  const whereTimer = useRef(0);
+  const showWhere = () => {
+    const el = whereRef.current;
+    const g = geo.current;
+    const sc = scrollRef.current;
+    if (!el || !g?.line || !sc) return;
+    const row = g.rows[0]!;
+    const doc = activeDoc();
+    const map = E.barMap(doc.meter);
+    const NB = g.grid.NB;
+    const barAt = (x: number) => {
+      const t = E.clamp(rowT(row, x), 0, NB - 1e-6);
+      return (map.barOf[Math.floor(t + 1e-9)] ?? 0) + 1;
+    };
+    const a = barAt(sc.scrollLeft + L.margin);
+    const b = barAt(sc.scrollLeft + sc.clientWidth - L.margin);
+    const n = map.barStarts.length;
+    el.textContent = a === b ? `Bar ${a} of ${n}` : `Bars ${a}–${b} of ${n}`;
+    el.classList.add('on');
+    clearTimeout(whereTimer.current);
+    whereTimer.current = window.setTimeout(() => el.classList.remove('on'), 1100);
+  };
+
+  useEffect(() => {
+    const sc = scrollRef.current;
+    if (!line || !sc) return;
+    const byHand = () => {
+      handUntil.current = performance.now() + HAND_MS;
+    };
+    const onScroll = () => {
+      const g = geo.current;
+      edges();
+      margin();
+      notifyLine();
+      if (performance.now() < handUntil.current || !ui().playing) showWhere();
+      if (!g) return;
+      // paint again when the screen nears the edge of what is painted
+      const { x0, x1 } = painted.current;
+      const half = sc.clientWidth / 2;
+      if (
+        (sc.scrollLeft < x0 + half && x0 > 0) ||
+        (sc.scrollLeft + sc.clientWidth > x1 - half && x1 < g.w)
+      )
+        request();
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) byHand();
+    };
+    const onTouch = () => {
+      if (!locked.current) byHand();
+    };
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    sc.addEventListener('wheel', onWheel, { passive: true });
+    sc.addEventListener('touchmove', onTouch, { passive: true });
+    request();
+    return () => {
+      sc.removeEventListener('scroll', onScroll);
+      sc.removeEventListener('wheel', onWheel);
+      sc.removeEventListener('touchmove', onTouch);
+      view.scroller = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line, request]);
+
+  /*
+   * The one-line view follows what plays: the music moves under the playhead, which stays a
+   * third of the way in (at the start and the end of the piece the playhead moves instead). A
+   * jump (a loop coming round, a new start) glides there. Scrolling by hand lets you look ahead:
+   * following waits a moment, then glides back. On the stage a build follows its newest group.
+   */
+  useEffect(() => {
+    let pos: number | null = null;
+    let raf = 0;
+    /** Where the line should be scrolled to now (null: nothing to follow). */
+    const target = (): number | null => {
+      const s = ui();
+      const g = geo.current;
+      const sc = scrollRef.current;
+      let focus = s.playhead;
+      if (focus === null && s.stage && s.build) {
+        const rv = buildReveal(useDocStore.getState().doc, s.stagePrefs.buildDir, s.build.step);
+        focus = s.stagePrefs.buildDir === 'start' ? Math.max(0, rv.b - 1e-6) : rv.a;
+      }
+      if (!g?.line || !sc || focus === null || s.overview) return null;
+      if (performance.now() < handUntil.current || gesture.current) return null;
+      const x = rowX(g.rows[0]!, Math.min(focus, g.grid.NB));
+      const max = sc.scrollWidth - sc.clientWidth;
+      return E.clamp(x - sc.clientWidth * LEAD, 0, Math.max(0, max));
+    };
+    const step = () => {
+      raf = 0;
+      const sc = scrollRef.current;
+      const to = target();
+      if (to === null || !sc) return void (pos = null);
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // scrolled from elsewhere (keep-in-view, a zoom): start from where it is
+      const cur = pos !== null && Math.abs(pos - sc.scrollLeft) < 2 ? pos : sc.scrollLeft;
+      const d = to - cur;
+      // follow closely; a jump (a loop coming round, a build's step) glides
+      const next = still || Math.abs(d) < 1 ? to : cur + d * 0.2;
+      pos = next;
+      if (Math.abs(next - sc.scrollLeft) >= 0.5) sc.scrollLeft = next;
+      if (ui().playhead !== null || Math.abs(to - next) >= 1) raf = requestAnimationFrame(step);
+    };
+    const unsub = useUiStore.subscribe((s, p) => {
+      if (
+        s.playhead === p.playhead &&
+        s.build === p.build &&
+        s.stage === p.stage &&
+        s.scoreView === p.scoreView
+      )
+        return;
+      if (!raf) raf = requestAnimationFrame(step);
+    });
+    return () => {
+      unsub();
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   const point = (cx: number, cy: number) => {
     const r = canvasRef.current!.getBoundingClientRect();
     return [cx - r.left, cy - r.top] as const;
@@ -608,10 +824,21 @@ export function Score() {
     if (p.y < zone) dy = -Math.ceil((zone - p.y) / 3);
     else if (p.y > limit - zone) dy = Math.ceil((p.y - (limit - zone)) / 3);
     dy = E.clamp(dy, -16, 16);
-    if (dy) {
+    // one line: near its left or right edge the line scrolls sideways
+    const sc = geo.current?.line ? scrollRef.current : null;
+    let dx = 0;
+    if (sc) {
+      const sb = sc.getBoundingClientRect();
+      if (p.x < sb.left + zone) dx = -Math.ceil((sb.left + zone - p.x) / 3);
+      else if (p.x > sb.right - zone) dx = Math.ceil((p.x - (sb.right - zone)) / 3);
+      dx = E.clamp(dx, -20, 20);
+    }
+    if (dy || dx) {
       const before = window.scrollY;
-      window.scrollBy({ top: dy, behavior: 'instant' });
-      if (window.scrollY !== before) dragTo(p.x, p.y);
+      const left = sc?.scrollLeft ?? 0;
+      if (dy) window.scrollBy({ top: dy, behavior: 'instant' });
+      if (dx && sc) sc.scrollLeft += dx;
+      if (window.scrollY !== before || (sc && sc.scrollLeft !== left)) dragTo(p.x, p.y);
     }
     scrollRaf.current = requestAnimationFrame(autoScroll);
   };
@@ -625,6 +852,8 @@ export function Score() {
     x: number,
     y: number,
     touch: boolean,
+    /** The finger took hold of something selected (it moves): sideways is ours on one line too. */
+    mine = false,
     threshold = DRAG_THRESHOLD,
   ): 'wait' | 'ours' | 'scroll' => {
     if (locked.current) return 'ours';
@@ -632,6 +861,9 @@ export function Score() {
     const dy = y - y0;
     if (Math.hypot(dx, dy) <= threshold) return 'wait';
     if (touch && Math.abs(dy) > Math.abs(dx)) return 'scroll';
+    // one line: a finger's swipe scrolls it, whichever way (a range is selected with a held
+    // finger, a knob, or by moving what is selected)
+    if (touch && !mine && geo.current?.line) return 'scroll';
     lock();
     return 'ours';
   };
@@ -664,6 +896,8 @@ export function Score() {
       const p = lastPt.current;
       if (p && Math.hypot(p.x - cx, p.y - cy) > DRAG_THRESHOLD) return;
       held.current = true;
+      // one line: the finger now owns the touch (dragging on selects; it does not scroll)
+      if (geo.current?.line) lock();
       sfx.lift();
       openMenuAt(cx, cy, true);
     }, LONG_PRESS_MS);
@@ -1100,15 +1334,18 @@ export function Score() {
     }
 
     if (gs.kind === 'press') {
-      const c = gs.long && gs.touch ? 'ours' : claim(gs.x0, gs.y0, x, y, gs.touch);
+      const st = ui();
+      const kf = E.floorPulse(g.grid, hit(g, gs.x0, gs.y0).t);
+      const inRange = !!st.range && !st.selection.length && kf >= st.range.a && kf < st.range.b;
+      const c =
+        gs.long && gs.touch
+          ? 'ours'
+          : claim(gs.x0, gs.y0, x, y, gs.touch, gs.wasSelected || inRange);
       if (c === 'wait') return;
       clearTimeout(gs.timer);
       if (c === 'scroll') return drop();
       const base = useDocStore.getState().doc;
-      const st = ui();
       const k0 = slotAt(g, gs.x0, gs.y0);
-      const kf = E.floorPulse(g.grid, hit(g, gs.x0, gs.y0).t);
-      const inRange = !!st.range && !st.selection.length && kf >= st.range.a && kf < st.range.b;
       // a mouse held still and then dragged selects a range from where the press began; so
       // does a finger dragged over a group that is not selected (select first, then move:
       // nothing is moved or resized by a drag that only meant to select)
@@ -1309,39 +1546,54 @@ export function Score() {
   endRef.current = end;
 
   return (
-    <div className="score-wrap">
-      <canvas
-        ref={canvasRef}
-        className={hushed ? 'score hushed' : 'score'}
-        data-testid="score"
-        tabIndex={0}
-        aria-label="Score. Drag a group to move it, drag a line to reshape, tap to select, shift-click to select several, drag in the open space or along the beat numbers (or alt-drag anywhere, or long-press and drag) to select a range of pulses, drag the knob under the caret or under an end of the selection to select on, drag the grips of a selected group to trim it, pick beats in the band under a row to change their subdivision. Use the group list after this for keyboard and screen reader access."
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={(e) => {
-          if (lift(e.pointerId)) end(false);
-        }}
-        onPointerCancel={(e) => {
-          lift(e.pointerId);
-          end(true);
-        }}
-        onLostPointerCapture={(e) => {
-          // the drag lost its pointer (released elsewhere): a mouse's drag ends where it was
-          if (e.pointerType !== 'touch' && gesture.current && lift(e.pointerId)) end(false);
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          // a finger's long press is timed here (iOS sends no such event); this is the mouse
-          if (pointerType.current === 'touch') return;
-          end(true);
-          openMenuAt(e.clientX, e.clientY, false);
-        }}
-      />
-      <canvas
-        ref={paintRef}
-        className={hushed ? 'score-paint hushed' : 'score-paint'}
-        aria-hidden="true"
-      />
+    <div className={line ? 'score-wrap line' : 'score-wrap'}>
+      <div className="score-view" ref={viewRef}>
+        <div className="score-scroll" ref={scrollRef}>
+          <canvas
+            ref={canvasRef}
+            className={hushed ? 'score hushed' : 'score'}
+            data-testid="score"
+            tabIndex={0}
+            aria-label="Score. Drag a group to move it, drag a line to reshape, tap to select, shift-click to select several, drag in the open space or along the beat numbers (or alt-drag anywhere, or long-press and drag) to select a range of pulses, drag the knob under the caret or under an end of the selection to select on, drag the grips of a selected group to trim it, pick beats in the band under a row to change their subdivision. Use the group list after this for keyboard and screen reader access."
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={(e) => {
+              if (lift(e.pointerId)) end(false);
+            }}
+            onPointerCancel={(e) => {
+              lift(e.pointerId);
+              end(true);
+            }}
+            onLostPointerCapture={(e) => {
+              // the drag lost its pointer (released elsewhere): a mouse's drag ends where it was
+              if (e.pointerType !== 'touch' && gesture.current && lift(e.pointerId)) end(false);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              // a finger's long press is timed here (iOS sends no such event); this is the mouse
+              if (pointerType.current === 'touch') return;
+              end(true);
+              openMenuAt(e.clientX, e.clientY, false);
+            }}
+          />
+          <canvas
+            ref={paintRef}
+            className={hushed ? 'score-paint hushed' : 'score-paint'}
+            aria-hidden="true"
+          />
+        </div>
+        {line && <canvas className="line-margin" ref={marginRef} aria-hidden="true" />}
+        {line && <div className="line-where" ref={whereRef} aria-hidden="true" />}
+      </div>
+      {line && (
+        <LineMap
+          scroller={scrollRef}
+          onHand={() => {
+            handUntil.current = performance.now() + HAND_MS;
+            showWhere();
+          }}
+        />
+      )}
     </div>
   );
 }

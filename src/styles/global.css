@@ -275,6 +275,114 @@ canvas.score {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* the score's frame: in rows it simply holds the canvases; on one line it scrolls sideways */
+.score-view {
+  position: relative;
+}
+.score-scroll {
+  position: relative;
+}
+.score-wrap.line .score-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  /* the map under the line is its scrollbar */
+  scrollbar-width: none;
+}
+.score-wrap.line .score-scroll::-webkit-scrollbar {
+  display: none;
+}
+/* one line: a finger's swipe scrolls it either way (selecting starts with a held finger) */
+.score-wrap.line canvas.score {
+  width: auto;
+  touch-action: pan-x pan-y;
+}
+/* fades at the edges where there is more of the line */
+.score-view::before,
+.score-view::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.score-view::before {
+  left: 0;
+  background: linear-gradient(to right, var(--card), transparent);
+}
+.score-view::after {
+  right: 0;
+  background: linear-gradient(to left, var(--card), transparent);
+}
+.score-view.more-left::before,
+.score-view.more-right::after {
+  opacity: 1;
+}
+.score-view.margin-on::before {
+  opacity: 0;
+}
+.stage .score-view::before {
+  background: linear-gradient(to right, var(--bg), transparent);
+}
+.stage .score-view::after {
+  background: linear-gradient(to left, var(--bg), transparent);
+}
+/* one line: the clef and key stay at its left edge (score/melody.ts drawLineMargin) */
+canvas.line-margin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+/* while the line is scrolled by hand: which bars are in view */
+.line-where {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  z-index: 3;
+  transform: translate(-50%, -4px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--card);
+  font-family: var(--f-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.line-where.on {
+  opacity: 0.88;
+  transform: translate(-50%, 0);
+}
+canvas.line-map {
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin-top: 2px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .line-where,
+  .score-view::before,
+  .score-view::after {
+    transition: none;
+  }
+}
 .status {
   font-size: 0.92rem;
   margin: 0;
@@ -2075,6 +2183,15 @@ button.switch[aria-checked='true'] .switch-knob {
   .score-head .setup-toggle {
     flex: 1 1 auto;
     min-width: 0;
+  }
+}
+@media (max-width: 560px) {
+  /* phones: no room in the score's head; Rows | One line is in the settings (and ⌥L) */
+  .zoom .line-view-btn {
+    display: none;
+  }
+  .stage .zoom .line-view-btn {
+    display: inline-flex;
   }
 }
 @media (max-width: 560px) {
