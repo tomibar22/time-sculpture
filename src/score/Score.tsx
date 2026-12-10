@@ -160,7 +160,6 @@ export function Score() {
   /** The one-line view: the element that scrolls sideways, and the fades at its edges. */
   const scrollRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
-  const whereRef = useRef<HTMLDivElement>(null);
   /** The one-line view's margin: the clef and key at its left edge once the start is gone. */
   const marginRef = useRef<HTMLCanvasElement>(null);
   const line = useUiStore((st) => st.scoreView === 'line');
@@ -679,30 +678,6 @@ export function Score() {
     // the clef stands where the left fade would be
     viewRef.current?.classList.toggle('margin-on', used > 0);
   };
-  /** While the line is scrolled by hand, a quiet label says which bars are in view. */
-  const whereTimer = useRef(0);
-  const showWhere = () => {
-    const el = whereRef.current;
-    const g = geo.current;
-    const sc = scrollRef.current;
-    if (!el || !g?.line || !sc) return;
-    const row = g.rows[0]!;
-    const doc = activeDoc();
-    const map = E.barMap(doc.meter);
-    const NB = g.grid.NB;
-    const barAt = (x: number) => {
-      const t = E.clamp(rowT(row, x), 0, NB - 1e-6);
-      return (map.barOf[Math.floor(t + 1e-9)] ?? 0) + 1;
-    };
-    const a = barAt(sc.scrollLeft + L.margin);
-    const b = barAt(sc.scrollLeft + sc.clientWidth - L.margin);
-    const n = map.barStarts.length;
-    el.textContent = a === b ? `Bar ${a} of ${n}` : `Bars ${a}–${b} of ${n}`;
-    el.classList.add('on');
-    clearTimeout(whereTimer.current);
-    whereTimer.current = window.setTimeout(() => el.classList.remove('on'), 1100);
-  };
-
   useEffect(() => {
     const sc = scrollRef.current;
     if (!line || !sc) return;
@@ -714,7 +689,6 @@ export function Score() {
       edges();
       margin();
       notifyLine();
-      if (performance.now() < handUntil.current || !ui().playing) showWhere();
       if (!g) return;
       // paint again when the screen nears the edge of what is painted
       const { x0, x1 } = painted.current;
@@ -1606,14 +1580,12 @@ export function Score() {
           />
         </div>
         {line && <canvas className="line-margin" ref={marginRef} aria-hidden="true" />}
-        {line && <div className="line-where" ref={whereRef} aria-hidden="true" />}
       </div>
       {line && (
         <LineMap
           scroller={scrollRef}
           onHand={() => {
             handUntil.current = performance.now() + HAND_MS;
-            showWhere();
           }}
         />
       )}

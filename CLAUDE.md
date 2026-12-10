@@ -365,8 +365,8 @@ cycle downbeat, beat click, optional soft ticks, a drum stroke per sounding grou
   `viewLevels` / `levelText` ("2 bars across") in state/zoom.ts. The overview fits the piece
   across the screen. Anchors carry a client `x` (`view.ts`), restored with `scrollLeft`.
 - DOM (Score.tsx): `.score-wrap.line` › `.score-view` (edge fades `more-left/right`, the sticky
-  margin canvas `.line-margin`: clef + key at the left edge, `drawLineMargin` in melody.ts; the
-  "Bars 3–5 of 32" pill `.line-where` while scrolled by hand) › `.score-scroll` (overflow-x,
+  margin canvas `.line-margin`: clef + key at the left edge, `drawLineMargin` in melody.ts; no bar
+  label while scrolling: user request, the map says where) › `.score-scroll` (overflow-x,
   scrollbar hidden; `view.scroller`). The paint canvas covers the screen ± one screen sideways
   (`painted.x0/x1`, `DrawState.view.x0/x1`; draw.ts culls beats, pulses and tiles outside).
 - `LineMap` (`data-testid="line-map"`, role slider): the piece in miniature with the window on

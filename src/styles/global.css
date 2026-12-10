@@ -341,30 +341,6 @@ canvas.line-margin {
   pointer-events: none;
 }
 /* while the line is scrolled by hand: which bars are in view */
-.line-where {
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  z-index: 3;
-  transform: translate(-50%, -4px);
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--fg);
-  color: var(--card);
-  font-family: var(--f-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition:
-    opacity 0.18s,
-    transform 0.18s;
-}
-.line-where.on {
-  opacity: 0.88;
-  transform: translate(-50%, 0);
-}
 /* the map, the peek above it and the follow switch beside it */
 .line-map-row {
   display: flex;
@@ -442,7 +418,6 @@ canvas.line-map {
 }
 @media (prefers-reduced-motion: reduce) {
   .line-peek,
-  .line-where,
   .score-view::before,
   .score-view::after {
     transition: none;
