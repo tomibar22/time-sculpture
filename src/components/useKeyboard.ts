@@ -62,7 +62,7 @@ import {
   toggleDoubleBarAt,
   toggleRepeatOver,
 } from '../state/actions';
-import { toggleOverview, zoomStep } from '../state/zoom';
+import { toggleOverview, toggleScoreView, zoomStep } from '../state/zoom';
 import { buildStep, buildTo, enterStage, exitStage, setBuild } from '../state/stage';
 
 const isTyping = (t: EventTarget | null) =>
@@ -166,6 +166,8 @@ export function useKeyboard() {
           if (e.code === 'Digit0') return toggleOverview();
           return zoomStep(e.code === 'Equal' ? 1 : -1);
         }
+        if (e.altKey && !mod && e.code === 'KeyL')
+          return void (e.preventDefault(), toggleScoreView());
         if (e.key === 'Escape' && useUiStore.getState().overview) return toggleOverview();
         if (e.key === 'Escape' || (k === 'f' && !mod)) return exitStage();
         return;
@@ -244,6 +246,9 @@ export function useKeyboard() {
         // ⌥←/→ trim the end edge, ⌥⇧←/→ the start edge (preventDefault also stops Alt+← = Back)
         // ⌥H: choose the tile's colour
         if (e.code === 'KeyH' && !mod && !e.shiftKey) return void (e.preventDefault(), openColor());
+        // ⌥L: rows, or the whole piece on one line that scrolls sideways
+        if (e.code === 'KeyL' && !mod && !e.shiftKey)
+          return void (e.preventDefault(), toggleScoreView());
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           const dir = e.key === 'ArrowLeft' ? -1 : 1;

@@ -502,6 +502,25 @@ export function Help() {
             </p>
           </details>
           <details className="help-topic">
+            <summary>One line</summary>
+            <p>
+              The score can also be one long line that scrolls sideways, so a phrase that runs over
+              the bar lines reads unbroken: the line-and-arrows button above the score, ⌥L, or{' '}
+              <b>The score: One line</b> in the settings. It has its own zoom: how much the
+              screen&apos;s width holds (from a beat to 16 bars). Swipe it sideways (a trackpad, or
+              ⇧ + the wheel), or use the map under it: the whole piece in miniature, with a window
+              around what you see; press anywhere to go there, or drag the window. The caret and the
+              selection are kept in view.
+            </p>
+            <p>
+              While it plays, the music moves under the playhead, which stays a third of the way in;
+              scroll by hand to look ahead and it comes back after a moment. ↑ ↓ move the caret a
+              bar. By touch a swipe scrolls: to select, hold a finger on the beat numbers (or in the
+              open space) and drag, or drag the knob under the caret; to move a group, select it and
+              drag it, or hold it. Line breaks are kept for the rows (a small ↵ marks them).
+            </p>
+          </details>
+          <details className="help-topic">
             <summary>Rows</summary>
             <p>
               The zoom sets how much a row holds before the score wraps. Press Enter (or Break line)
@@ -752,6 +771,10 @@ export function Help() {
                     <kbd>⌥= ⌥− ⌥0</kbd>
                   </dt>
                   <dd>zoom in, out, the whole piece</dd>
+                  <dt>
+                    <kbd>⌥L</kbd>
+                  </dt>
+                  <dd>rows, or one line that scrolls sideways</dd>
                   <dt>
                     <kbd>F</kbd>
                   </dt>

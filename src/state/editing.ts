@@ -579,7 +579,19 @@ export function caretRow(dir: -1 | 1, extend = false): void {
   const r = from >= grid.TS ? g.rows.length - 1 : rowOf(g, t);
   const to = r + dir;
   let k: number;
-  if (to < 0) k = 0;
+  if (g.line) {
+    // one line: the same place in the bar before / after (the rows view's row above / below)
+    const bars = E.barMap(doc().meter).barStarts;
+    let i = 0;
+    while (i + 1 < bars.length && bars[i + 1]! <= t + 1e-9) i++;
+    const j = i + dir;
+    if (j < 0) k = 0;
+    else if (j >= bars.length) k = grid.TS;
+    else {
+      const end = bars[j + 1] ?? grid.NB;
+      k = E.nearestPulse(grid, Math.min(bars[j]! + (t - bars[i]!), end));
+    }
+  } else if (to < 0) k = 0;
   else if (to >= g.rows.length) k = grid.TS;
   else {
     const row = g.rows[to]!;

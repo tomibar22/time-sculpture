@@ -9,10 +9,11 @@ export function RowsControl() {
   const cycles = useDocStore((s) => s.doc.meter.cycles);
   const breaks = useDocStore((s) => s.doc.meter.breaks?.length ?? 0);
   const fitRows = useUiStore((s) => s.fitRows);
+  const line = useUiStore((s) => s.scoreView === 'line');
   const set = useUiStore((s) => s.set);
   return (
     <>
-      {(breaks > 0 || cycles > 1) && (
+      {(breaks > 0 || cycles > 1) && !line && (
         <button
           type="button"
           className="switch"

@@ -1,26 +1,29 @@
 import { useEffect, useState } from 'react';
-import { zoomLabel, zoomLevels } from '../score/rows';
 import { useDocStore, useUiStore } from '../state/store';
-import { toggleOverview, zoomStep } from '../state/zoom';
+import { levelText, toggleOverview, toggleScoreView, viewLevels, zoomStep } from '../state/zoom';
 import { toggleOutline } from '../state/outline';
 import { toggleNotesView } from '../state/notation';
 import { toggleMelodyView } from '../state/melody';
-import { FitIcon, NotesIcon, OutlineIcon, StaffIcon } from './Icons';
+import { FitIcon, LineViewIcon, NotesIcon, OutlineIcon, StaffIcon } from './Icons';
 
-/** − level + and ⤢ (everything): how much a score row holds. Pinch and ⌥ − = 0 do the same. */
+/**
+ * − level + and ⤢ (everything): how much a score row holds, or on one line how much the screen's
+ * width holds. Pinch and ⌥ − = 0 do the same. Then the view (rows / one line) and the layers.
+ */
 export function ZoomControl() {
-  const per = useUiStore((s) => s.perRow);
+  const line = useUiStore((s) => s.scoreView === 'line');
+  const per = useUiStore((s) => (s.scoreView === 'line' ? s.lineZoom : s.perRow));
   const overview = useUiStore((s) => s.overview);
   const meter = useDocStore((s) => s.doc.meter);
-  const ls = zoomLevels(meter.beatsPerCycle, meter.cycles);
-  const level = overview ? 'Everything' : `${zoomLabel(meter.beatsPerCycle, per)} per row`;
+  const ls = viewLevels(line, meter.beatsPerCycle, meter.cycles);
+  const level = overview ? 'Everything' : levelText(line, meter.beatsPerCycle, per);
   return (
     <div className="zoom" role="group" aria-label="Zoom">
       <button
         type="button"
         className="icon ghost"
         aria-label="Zoom out"
-        title="Zoom out: more in a row (⌥−, pinch)"
+        title={`Zoom out: more ${line ? 'across the screen' : 'in a row'} (⌥−, pinch)`}
         disabled={overview || per >= ls[ls.length - 1]! - 1e-9}
         onClick={() => zoomStep(-1)}
       >
@@ -33,7 +36,7 @@ export function ZoomControl() {
         type="button"
         className="icon ghost"
         aria-label="Zoom in"
-        title="Zoom in: less in a row, wider beats (⌥=, pinch)"
+        title={`Zoom in: less ${line ? 'across the screen' : 'in a row'}, wider beats (⌥=, pinch)`}
         disabled={!overview && per <= ls[0]! + 1e-9}
         onClick={() => zoomStep(1)}
       >
@@ -49,10 +52,33 @@ export function ZoomControl() {
       >
         <FitIcon />
       </button>
+      <LineViewButton />
       <OutlineButton />
       <NotesViewButton />
       <MelodyViewButton />
     </div>
+  );
+}
+
+/** Rows, or the whole piece on one line that scrolls sideways (⌥L). */
+function LineViewButton() {
+  const on = useUiStore((s) => s.scoreView === 'line');
+  return (
+    <button
+      type="button"
+      className="icon ghost line-view-btn"
+      aria-pressed={on}
+      aria-label="One line"
+      data-testid="line-view"
+      title={
+        on
+          ? 'One line (⌥L): the piece scrolls sideways, unbroken. Tap for rows again.'
+          : 'One line (⌥L): the whole piece on one line that scrolls sideways, so phrases over the bar lines read unbroken'
+      }
+      onClick={toggleScoreView}
+    >
+      <LineViewIcon />
+    </button>
   );
 }
 

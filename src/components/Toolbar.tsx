@@ -6,6 +6,7 @@ import type { MoveMode } from '../state/store';
 import { ChevronIcon } from './Icons';
 import { ZoomControl } from './ZoomControl';
 import { RowsControl } from './RowsControl';
+import { setScoreView } from '../state/zoom';
 import { Stepper } from './Stepper';
 
 const MODES: { m: MoveMode; label: string }[] = [
@@ -99,6 +100,7 @@ export function Toolbar() {
           </button>
           <RowsControl />
         </div>
+        <ScoreViewField />
         <div className="field wrap-field">
           <span id="lbl-move">Dragging moves by</span>
           <div className="segs text" role="group" aria-labelledby="lbl-move">
@@ -122,6 +124,34 @@ export function Toolbar() {
             ))}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** The score as rows that wrap like text, or the whole piece on one line that scrolls (⌥L). */
+function ScoreViewField() {
+  const v = useUiStore((s) => s.scoreView);
+  return (
+    <div className="field wrap-field">
+      <span id="lbl-view">The score</span>
+      <div className="segs text" role="group" aria-labelledby="lbl-view">
+        {(
+          [
+            ['rows', 'Rows', 'Rows that wrap like lines of text'],
+            ['line', 'One line', 'The whole piece on one line that scrolls sideways (⌥L)'],
+          ] as const
+        ).map(([m, label, title]) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={v === m}
+            title={title}
+            onClick={() => setScoreView(m)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );

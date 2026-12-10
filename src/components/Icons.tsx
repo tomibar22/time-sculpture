@@ -53,6 +53,14 @@ export const FitIcon = () => (
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
   </svg>
 );
+/** A strip of tiles with arrows at both ends: the score on one line that scrolls sideways. */
+export const LineViewIcon = () => (
+  <svg {...base}>
+    <rect x="6" y="8.5" width="12" height="7" rx="1.5" />
+    <path d="M10 8.5v7M14 8.5v7" />
+    <path d="M4 9.5 1.5 12 4 14.5M20 9.5l2.5 2.5-2.5 2.5" />
+  </svg>
+);
 /** Three brackets under a line: the outline of the statements. */
 export const OutlineIcon = () => (
   <svg {...base}>

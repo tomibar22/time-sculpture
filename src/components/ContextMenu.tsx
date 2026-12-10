@@ -232,7 +232,8 @@ function Menu({ menu }: { menu: ContextMenuState }) {
       (() => {
         // the notes under the whole row this bar is in
         const g = view.geo;
-        const row = g ? g.rows[rowOf(g, barStart)] : undefined;
+        // (one line: the whole piece is its row, so the bar alone)
+        const row = g && !g.line ? g.rows[rowOf(g, barStart)] : undefined;
         const p = row ? { a: row.k0, b: row.k1 } : pulsesOfBars(bars.a, bars.b);
         return {
           label: notesShownOver(p) ? 'Hide the notes of this row' : 'Notes for this row',
