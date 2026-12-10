@@ -19,6 +19,20 @@ export const ZOOM_LEVELS = [0.25, 0.5, 1, 2, 3, 4, 6, 8] as const;
 /** More levels for the overview, which fits the whole piece on the screen. */
 export const OVERVIEW_LEVELS = [...ZOOM_LEVELS, 12, 16, 24, 32, 48, 64] as const;
 
+/**
+ * The one-line view's zoom levels: how many bars the screen's width holds (the line scrolls
+ * sideways, so it may hold more than a row would).
+ */
+export const LINE_LEVELS = [...ZOOM_LEVELS, 12, 16] as const;
+
+/** Beats across the screen in the one-line view at this zoom, for a bar of `barLen` beats. */
+export const lineBeats = (barLen: number, per: number) =>
+  per < 1 ? subBarBeats(barLen, per) : per * barLen;
+
+/** The one-line view's beat width (px) for a screen this wide. */
+export const lineBeatWidth = (width: number, margin: number, barLen: number, per: number) =>
+  Math.max(1, (width - 2 * margin) / lineBeats(barLen, per));
+
 /** Beats in a row at a zoom below one bar, for a bar of `barLen` beats. */
 export const subBarBeats = (barLen: number, per: number) =>
   Math.max(1, Math.min(barLen, Math.ceil(barLen * per - 1e-9)));

@@ -24,6 +24,7 @@ import {
   rowOf,
   rowStartingAt,
   laneBottom,
+  rowT,
   rowTop,
   rowX,
   segments,
@@ -55,7 +56,7 @@ export interface DrawState {
    * Only this stretch of the score (CSS px from its top) is on the canvas: rows outside it are
    * skipped (a long piece is painted a screenful at a time). Absent = everything (print).
    */
-  view?: { y0: number; y1: number } | null;
+  view?: { y0: number; y1: number; x0?: number; x1?: number } | null;
   selection: ReadonlySet<ItemId>;
   lifted: ReadonlySet<ItemId>;
   /** Beats picked in the subdivision band (being swept, or the ones the ratios row works on). */
@@ -216,8 +217,13 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     const showNumbers = bw >= 15;
     const xAt = (t: number) => rowX(row, t);
     const rowW = rowX(row, row.b0 + row.nb) - L.margin;
-    const bFirst = Math.floor(row.b0 + EPS_D);
-    const bLast = Math.ceil(row.b0 + row.nb - EPS_D) - 1;
+    // one line: only the beats near the stretch that is painted (the rest is off the canvas)
+    const vt0 = s.view?.x0 !== undefined ? rowT(row, s.view.x0 - 80) : -Infinity;
+    const vt1 = s.view?.x1 !== undefined ? rowT(row, s.view.x1 + 80) : Infinity;
+    const bFirst = Math.max(Math.floor(row.b0 + EPS_D), Math.floor(vt0));
+    const bLast = Math.min(Math.ceil(row.b0 + row.nb - EPS_D) - 1, Math.ceil(vt1));
+    const kFirst = Math.max(row.k0 + 1, pre[Math.max(0, bFirst)] ?? row.k0);
+    const kLast = Math.min(row.k1, pre[bLast + 1] ?? row.k1);
 
     // beat numbers, centred on the beat's tick (only beats that begin in this row)
     for (let gb = bFirst; gb <= bLast; gb++) {
@@ -245,7 +251,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     c.fillStyle = P.soft;
     rr(c, L.margin, ty, rowW, L.tileH, 12);
     c.fill();
-    for (let k = row.k0 + 1; k < row.k1; k++) {
+    for (let k = kFirst; k < kLast; k++) {
       const t = times[k]!;
       const x = xAt(t);
       const onBeat = Math.abs(t - Math.round(t)) < EPS_D;
@@ -395,6 +401,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
         if (!seen(seg.r)) continue;
         const p0 = xOf(g, seg.t0);
         const p1x = rowX(g.rows[seg.r]!, seg.t1);
+        if (s.view?.x0 !== undefined && (p1x < s.view.x0 - 40 || p0.x > s.view.x1! + 40)) continue;
         const ty = tileY(g, seg.r) + dy;
         const X = p0.x + (seg.first ? 2 : 0);
         const W = p1x - p0.x - (seg.first ? 2 : 0) - (seg.last ? 2 : 0);
@@ -574,6 +581,27 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
       }
     }
     a += x.n;
+  }
+
+  /* ---------------- one line: where the rows view breaks its rows by hand (a small ↵) */
+  if (g.line && !s.stage && !s.noKnobs && doc.meter.breaks?.length) {
+    const row = g.rows[0]!;
+    const y = tileY(g, 0) - 1.5;
+    c.strokeStyle = P.accent;
+    c.lineWidth = 1.5;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (const t of doc.meter.breaks) {
+      const x = rowX(row, t) - 2;
+      c.beginPath();
+      c.moveTo(x, y - 6);
+      c.lineTo(x, y);
+      c.lineTo(x - 5.5, y);
+      c.moveTo(x - 3.25, y - 2.25);
+      c.lineTo(x - 5.5, y);
+      c.lineTo(x - 3.25, y + 2.25);
+      c.stroke();
+    }
   }
 
   /* ---------------- handles */

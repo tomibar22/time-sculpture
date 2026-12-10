@@ -33,6 +33,7 @@ import {
   joined,
   REST_W,
   keyStep,
+  keyWidth,
   onsetsOf,
   SMALL_CLEF_W,
   SP,
@@ -606,4 +607,56 @@ function pulseOf(times: readonly number[], t: number): number {
     else hi = mid;
   }
   return lo;
+}
+
+/**
+ * The one-line view's margin: once the start of the line has scrolled away, the clef and the key
+ * in force at its left edge (time t) stand there, over the staff's lines, like a galley view's
+ * fixed margin. Drawn on a small canvas laid over the line's left edge; `y0` is where the score
+ * starts on it. Returns the width used (0 when no staff is shown there).
+ */
+export function drawLineMargin(
+  c: CanvasRenderingContext2D,
+  g: Geo,
+  doc: Doc,
+  t: number,
+  y0: number,
+  P: Palette,
+  onFont?: () => void,
+): number {
+  if (!g.line || !g.mel[0] || !melodySpans(doc, g.melody, t, t + 1e-6).length) return 0;
+  const glyphs = musicFontReady(onFont);
+  const clef = clefAt(doc.meter, t);
+  const fifths = keyAt(doc.meter, t).fifths;
+  const mid = y0 + melY(g, 0) + MEL_MID;
+  const yOf = (step: number) => mid - (step * SP) / 2;
+  const w = Math.ceil(0.5 * SP + CLEF_W + 0.6 * SP + keyWidth(fifths) + 0.6 * SP);
+  // the card under it, fading out to the right so the music passes under softly
+  const fade = 14;
+  const grad = c.createLinearGradient(w, 0, w + fade, 0);
+  grad.addColorStop(0, P.card);
+  // (the card's own colour, see-through: 'transparent' would fade through black)
+  grad.addColorStop(1, /^#[0-9a-f]{6}$/i.test(P.card) ? `${P.card}00` : 'rgba(255,255,255,0)');
+  c.fillStyle = P.card;
+  c.fillRect(0, yOf(8), w, yOf(-8) - yOf(8));
+  c.fillStyle = grad;
+  c.fillRect(w, yOf(8), fade, yOf(-8) - yOf(8));
+  c.fillStyle = P.fg;
+  c.globalAlpha = 0.72;
+  for (let l = -4; l <= 4; l += 2) c.fillRect(0, yOf(l) - LINE_W / 2, w + fade, LINE_W);
+  c.globalAlpha = 1;
+  if (!glyphs) return w;
+  c.save();
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  const glyph = (ch: string, x: number, y: number, scale = 1) => {
+    c.font = `${4 * SP * scale}px "${MUSIC_FONT}"`;
+    c.fillText(ch, x, y);
+  };
+  let x = 0.5 * SP;
+  drawClef(clef, x, yOf, glyph, 1);
+  x += CLEF_W + 0.6 * SP;
+  drawKey(fifths, clef, x, yOf, glyph);
+  c.restore();
+  return w;
 }

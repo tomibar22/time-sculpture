@@ -125,6 +125,11 @@ export function warpRow(
   width: number,
   rooms: readonly Room[],
   onsets: readonly Onset[],
+  /**
+   * The row may grow (the one-line view, which scrolls sideways): the beats keep their width and
+   * every room made is added to it, instead of being taken out of a row that must end in place.
+   */
+  grow = false,
 ): { kt: number[]; kx: number[]; kl: number[]; bw: number } {
   const { times } = grid;
   const t0 = times[k0]!;
@@ -137,7 +142,7 @@ export function warpRow(
   let bw: number;
   for (let pass = 0; pass < 4; pass++) {
     const total = fixed.reduce((a, v) => a + v, 0) + extra.reduce((a, v) => a + v, 0);
-    bw = Math.max(1, (width - total) / Math.max(nb, EPS));
+    bw = grow ? width / Math.max(nb, EPS) : Math.max(1, (width - total) / Math.max(nb, EPS));
     const next = new Array<number>(n + 1).fill(0);
     for (let i = 1; i < ons.length; i++) {
       const p = ons[i - 1]!;
@@ -165,12 +170,14 @@ export function warpRow(
   // a quarter of it stays proportional (the notes then sit closer than they would like)
   const fixedTotal = fixed.reduce((a, v) => a + v, 0);
   const extraTotal = extra.reduce((a, v) => a + v, 0);
-  const allowed = Math.max(0, width * 0.75 - fixedTotal);
+  const allowed = grow ? Infinity : Math.max(0, width * 0.75 - fixedTotal);
   if (extraTotal > allowed) {
     const f = allowed / extraTotal;
     extra = extra.map((v) => v * f);
   }
-  bw = Math.max(0.5, (width - fixedTotal - extra.reduce((a, v) => a + v, 0)) / Math.max(nb, EPS));
+  bw = grow
+    ? width / Math.max(nb, EPS)
+    : Math.max(0.5, (width - fixedTotal - extra.reduce((a, v) => a + v, 0)) / Math.max(nb, EPS));
   const kt: number[] = [];
   const kx: number[] = [];
   const kl: number[] = [];

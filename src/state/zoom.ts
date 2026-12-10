@@ -1,7 +1,8 @@
 import { ui as sfx } from '../audio/voices';
 import * as E from '../engine';
-import { zoomLabel, zoomLevels } from '../score/rows';
-import { anchorAtPoint, anchorAtTime, anchorAtTop, view } from '../score/view';
+import { rowOf, rowX } from '../score/geometry';
+import { LINE_LEVELS, zoomLabel, zoomLevels } from '../score/rows';
+import { anchorAtPoint, anchorAtTime, anchorAtTop, lineWindow, view } from '../score/view';
 import type { Anchor } from '../score/view';
 import { announce } from './actions';
 import { useDocStore, useUiStore } from './store';
@@ -15,7 +16,17 @@ import { useDocStore, useUiStore } from './store';
 
 const ui = () => useUiStore.getState();
 const barLen = () => useDocStore.getState().doc.meter.beatsPerCycle;
-const levels = () => zoomLevels(barLen(), useDocStore.getState().doc.meter.cycles);
+/** The one-line view is on (it has a zoom of its own: bars across the screen). */
+const isLine = () => ui().scoreView === 'line';
+/** The zoom levels of the view that is on. */
+export const viewLevels = (line: boolean, barLen: number, cycles: number) =>
+  line ? zoomLevels(barLen, cycles, LINE_LEVELS) : zoomLevels(barLen, cycles);
+const levels = () => viewLevels(isLine(), barLen(), useDocStore.getState().doc.meter.cycles);
+/** The zoom of the view that is on. */
+const zoomNow = () => (isLine() ? ui().lineZoom : ui().perRow);
+/** "2 bars per row", or in the one-line view "2 bars across". */
+export const levelText = (line: boolean, barLen: number, per: number) =>
+  `${zoomLabel(barLen, per)} ${line ? 'across' : 'per row'}`;
 
 /** Stop a smooth scroll that is still running (keep-in-view), so it cannot fight the anchor. */
 const stopScroll = () => window.scrollTo({ top: window.scrollY, behavior: 'instant' });
@@ -32,7 +43,9 @@ function focusAnchor(): Anchor | null {
   if (k !== null && box) {
     const a = anchorAtTime(grid.times[Math.min(k, grid.TS)]!);
     // only when it is on the screen; otherwise keep what is at the top
-    if (a && a.y > 0 && a.y < window.innerHeight) return a;
+    const win = lineWindow();
+    const across = !win || a?.x === undefined || (a.x >= win.left && a.x <= win.right);
+    if (a && a.y > 0 && a.y < window.innerHeight && across) return a;
   }
   return anchorAtTop();
 }
@@ -45,8 +58,8 @@ function hud(text: string) {
 /** Show this many bars per row, keeping the anchor (or the focus) in place. */
 export function setZoom(per: number, anchor: Anchor | null = focusAnchor()): void {
   view.anchor = anchor;
-  ui().set({ perRow: per, overview: false });
-  hud(`${zoomLabel(barLen(), per)} per row`);
+  ui().set(isLine() ? { lineZoom: per, overview: false } : { perRow: per, overview: false });
+  hud(levelText(isLine(), barLen(), per));
 }
 
 /** One step in (+1: fewer beats per row) or out (−1). Out of the overview, in goes back. */
@@ -58,9 +71,10 @@ export function zoomStep(dir: 1 | -1, anchor?: Anchor | null): void {
   }
   const ls = levels();
   // the nearest level to the current zoom (older pieces may have saved another number)
-  let i = ls.findIndex((z) => z >= s.perRow - 1e-9);
+  const now = zoomNow();
+  let i = ls.findIndex((z) => z >= now - 1e-9);
   if (i < 0) i = ls.length - 1;
-  if (ls[i]! > s.perRow + 1e-9 && dir < 0) i--;
+  if (ls[i]! > now + 1e-9 && dir < 0) i--;
   const j = i - dir;
   if (j < 0 || j >= ls.length) {
     sfx.nope();
@@ -86,8 +100,28 @@ export function exitOverview(anchor: Anchor | null): void {
   sfx.snap();
   view.anchor = anchor;
   ui().set({ overview: false });
-  hud(`${zoomLabel(barLen(), ui().perRow)} per row`);
+  hud(levelText(isLine(), barLen(), zoomNow()));
 }
+
+/**
+ * Rows, or the whole piece on one line that scrolls sideways (⌥L). What is in focus (the caret,
+ * the selection, else what is at the top of the screen) stays where it was on the screen.
+ */
+export function setScoreView(v: 'rows' | 'line'): void {
+  if (ui().scoreView === v) return;
+  const a = focusAnchor();
+  // the time keeps its place across the screen too (a row's x becomes the line's)
+  if (a && view.geo && view.canvas && a.x === undefined) {
+    const g = view.geo;
+    a.x = view.canvas.getBoundingClientRect().left + rowX(g.rows[rowOf(g, a.t)]!, a.t);
+  }
+  sfx.snap();
+  view.anchor = a;
+  ui().set({ scoreView: v, overview: false });
+  hud(v === 'line' ? 'One line' : 'Rows');
+}
+
+export const toggleScoreView = () => setScoreView(isLine() ? 'rows' : 'line');
 
 /** A tap in the overview: zoom back in around that point. */
 export function diveAt(clientX: number, clientY: number): void {

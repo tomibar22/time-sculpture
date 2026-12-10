@@ -113,6 +113,10 @@ export interface DevicePrefs {
   barMore: boolean;
   /** The first-time hint under the score was put away. */
   hintSeen: boolean;
+  /** The score as rows that wrap like text, or as one line that scrolls sideways. */
+  scoreView?: ScoreView;
+  /** The one-line view's zoom: how many bars the screen's width holds (below 1, a share of one). */
+  lineZoom?: number;
   /** What was written last from Fill, Land or Vary (sizes, newest first), to go back to. */
   recentFills: number[][];
   /** Land: the patterns landed last (newest first), offered when the pattern is empty. */
@@ -157,6 +161,8 @@ export const mixGain = (mix: Mix, ch: MixChannel) => (mix[ch] / MIX_DEFAULT[ch])
 const MIX_SCALE = 2;
 
 export type TilesMode = 'on' | 'off' | 'turns';
+/** Rows that wrap like lines of text, or the whole piece on one line that scrolls sideways. */
+export type ScoreView = 'rows' | 'line';
 const PREFS_KEY = 'time-sculpture/prefs';
 export const MAX_MOTIFS = 60;
 export const MAX_RECENT = 12;
@@ -186,6 +192,9 @@ function loadPrefs(): Partial<DevicePrefs> {
     if (typeof p.silentOne === 'boolean') out.silentOne = p.silentOne;
     if (typeof p.barMore === 'boolean') out.barMore = p.barMore;
     if (typeof p.hintSeen === 'boolean') out.hintSeen = p.hintSeen;
+    if (p.scoreView === 'rows' || p.scoreView === 'line') out.scoreView = p.scoreView;
+    if (typeof p.lineZoom === 'number' && p.lineZoom >= 0.25 && p.lineZoom <= 64)
+      out.lineZoom = p.lineZoom;
     const sizesList = (v: unknown, max: number) =>
       Array.isArray(v)
         ? v
@@ -350,6 +359,10 @@ export interface UiState {
   perRow: number;
   /** The overview: the whole piece fitted on the screen (not saved). */
   overview: boolean;
+  /** Rows, or one line that scrolls sideways (device preference; see state/zoom.ts). */
+  scoreView: ScoreView;
+  /** The one-line view's zoom: bars across the screen (below 1, a share of a bar). */
+  lineZoom: number;
   /** A short label shown while zooming. */
   zoomHud: { text: string; at: number } | null;
   /** Stretch rows that end early (at a line break, or the last row) to the full width. */
@@ -548,6 +561,8 @@ export const useUiStore = create<UiState>((set) => ({
   addKind: 'sound',
   perRow: 1,
   overview: false,
+  scoreView: 'rows',
+  lineZoom: 2,
   zoomHud: null,
   fitRows: false,
   ticks: true,
@@ -673,6 +688,8 @@ useUiStore.subscribe((s, p) => {
     s.silentOne !== p.silentOne ||
     s.barMore !== p.barMore ||
     s.hintSeen !== p.hintSeen ||
+    s.scoreView !== p.scoreView ||
+    s.lineZoom !== p.lineZoom ||
     s.recentFills !== p.recentFills ||
     s.landRecent !== p.landRecent
   )
@@ -701,6 +718,8 @@ useUiStore.subscribe((s, p) => {
       silentOne: s.silentOne,
       barMore: s.barMore,
       hintSeen: s.hintSeen,
+      scoreView: s.scoreView,
+      lineZoom: s.lineZoom,
       recentFills: s.recentFills,
       landRecent: s.landRecent,
     });

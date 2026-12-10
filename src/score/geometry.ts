@@ -121,6 +121,11 @@ export interface Geo {
    * x0 (the 1) to x1, over `beats` beats; null when the piece has none.
    */
   ghost: { r: number; x0: number; x1: number; beats: number } | null;
+  /**
+   * The one-line view: the whole piece is one row that scrolls sideways (`w` is then the width
+   * of the whole line, wider than the screen). Line breaks and row sizes are not used.
+   */
+  line: boolean;
 }
 
 /** Bottom of the band, from the top of a row's number line. */
@@ -170,23 +175,31 @@ export function geometry(
   melody: NotesMode = 'off',
   /** Standard note values for the drums, chosen (`ui.notesReal`; a melody also brings them). */
   real = false,
+  /**
+   * The one-line view: the beat width (px). The whole piece is one row, as wide as it needs to
+   * be; `width` is then the screen's width (the line is never narrower). Null = rows.
+   */
+  line: number | null = null,
 ): Geo {
   const B = doc.meter.beatsPerCycle;
-  const rows: Row[] = rowLayout(doc.meter, perRow).map((r) => ({
-    b0: r.t0,
-    nb: r.t1 - r.t0,
-    k0: r.k0,
-    k1: r.k1,
-    manual: r.manual,
-    bw: 0,
-  }));
+  const grid0 = buildGrid(doc.meter);
+  const rows: Row[] = line
+    ? [{ b0: 0, nb: grid0.NB, k0: 0, k1: grid0.TS, manual: false, bw: line }]
+    : rowLayout(doc.meter, perRow).map((r) => ({
+        b0: r.t0,
+        nb: r.t1 - r.t0,
+        k0: r.k0,
+        k1: r.k1,
+        manual: r.manual,
+        bw: 0,
+      }));
   // the arrival after the end takes room in the last row, as if its beats were written there
   const ghostBeats = arrivalBeats(doc);
   const span = (r: number) => rows[r]!.nb + (r === rows.length - 1 ? ghostBeats : 0);
   const widest = Math.max(...rows.map((_, r) => span(r)));
-  const bw = (width - 2 * L.margin) / widest;
+  const bw = line ?? (width - 2 * L.margin) / widest;
   // fitted rows stretch to the full width; otherwise every row shares one beat width
-  rows.forEach((row, r) => (row.bw = fit ? (width - 2 * L.margin) / span(r) : bw));
+  if (!line) rows.forEach((row, r) => (row.bw = fit ? (width - 2 * L.margin) / span(r) : bw));
   const lane = needsLane(doc) ? LANE_H : 0;
   // totals first, then the extra brackets (their levels follow, index by index)
   const totalLv = totalLevels([...(doc.meter.totals ?? []), ...extra]);
@@ -202,12 +215,12 @@ export function geometry(
     names[r] = NAMES_H;
   });
   const staff = rows.map((r) => (staffOver(doc, notes, r.b0, r.b0 + r.nb) ? STAFF_H : 0));
-  const grid = buildGrid(doc.meter);
+  const grid = grid0;
   const mel: number[] = rows.map((r) =>
     melodySpans(doc, melody, r.b0, r.b0 + r.nb).length ? MEL_H : 0,
   );
   if (mel.some((h) => h) || staff.some((h) => h))
-    spaceRows(doc, grid, rows, mel, melody, staff, notes, real);
+    spaceRows(doc, grid, rows, mel, melody, staff, notes, real, !!line);
   // over a drum staff the melody's room below its lines meets the drums' room for stems
   mel.forEach((h, r) => {
     if (h && staff[r]) mel[r] = h - MEL_TUCK;
@@ -222,8 +235,12 @@ export function geometry(
   const tops: number[] = [L.top];
   for (let r = 0; r < rows.length; r++)
     tops.push(tops[r]! + stride + names[r]! + staff[r]! + mel[r]!);
+  // one line: as wide as the piece (and its arrival), never narrower than the screen
+  const w = line
+    ? Math.max(width, Math.ceil((ghost ? ghost.x1 : rowEndOf(rows[0]!)) + L.margin))
+    : width;
   return {
-    w: width,
+    w,
     // room under the last row for the knobs of a caret or a range
     h: tops[rows.length]! - L.gapR + 16,
     B,
@@ -243,8 +260,11 @@ export function geometry(
     totalLevels: totalLv,
     grid,
     ghost,
+    line: !!line,
   };
 }
+
+const rowEndOf = (row: Row) => rowX(row, row.b0 + row.nb);
 
 /** Rows with the melody's staff make room for its clefs, keys and accidentals (spacing.ts). */
 function spaceRows(
@@ -256,6 +276,7 @@ function spaceRows(
   staff: number[],
   drumMode: NotesMode,
   real: boolean,
+  grow = false,
 ) {
   const pieces = mel.some((h) => h) ? staffNotes(doc) : [];
   const flagged = flaggedOf(pieces);
@@ -270,7 +291,7 @@ function spaceRows(
       // the drum staff alone: room for each note's head, dot and flag (user report: heads,
       // dots and flags ran into each other in dense rows)
       if (!staff[r] || !mine.length) return;
-      const w = warpRow(grid, row.k0, row.k1, L.margin, row.nb * row.bw, [], mine);
+      const w = warpRow(grid, row.k0, row.k1, L.margin, row.nb * row.bw, [], mine, grow);
       row.pw = row.bw;
       Object.assign(row, w);
       return;
@@ -302,7 +323,7 @@ function spaceRows(
     );
     const width = row.nb * row.bw;
     row.pw = row.bw;
-    const w = warpRow(grid, row.k0, row.k1, L.margin, width, rooms, onsets);
+    const w = warpRow(grid, row.k0, row.k1, L.margin, width, rooms, onsets, grow);
     row.kt = w.kt;
     row.kx = w.kx;
     row.kl = w.kl;
