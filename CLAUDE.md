@@ -22,7 +22,7 @@ breadth. Every gesture has a keyboard and a button equivalent.
 ## Commands
 
 - **CI** (`.github/workflows/ci.yml`, on every push to `main`): `check` = typecheck, lint, test,
-  build (locally: **`npm run check`**, one command that stops at the first failure); `e2e` = Playwright with `CI=1`. Before pushing, run them as CI does, with `set -e` and
+  build (locally: **`npm run check`**, one command that stops at the first failure); `e2e` = Playwright with `CI=1` (a failed run uploads `test-results/` as the artifact `e2e-results`; `line.spec.ts` keeps traces of its failures). Before pushing, run them as CI does, with `set -e` and
   **never through a pipe** (`npm run lint | tail` hides both the error and the exit code: a lint
   error once slipped through that way and failed five pushes in a row, and again in December 2026: run `npm run check` itself).
 
