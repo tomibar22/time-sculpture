@@ -189,6 +189,8 @@ export function Score() {
   const held = useRef(false);
   const holdAt = useRef({ x: 0, y: 0 });
   const holdTimer = useRef<number | undefined>(undefined);
+  /** When the finger that may be held came down (a late timer still counts as a hold). */
+  const holdSince = useRef(0);
   const pointerType = useRef('mouse');
   const scrollRaf = useRef(0);
   /** The last pointer was a finger: lines show their handles only next to a selected group. */
@@ -880,6 +882,7 @@ export function Score() {
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerType.current = e.pointerType;
     held.current = false;
+    holdSince.current = 0;
     clearTimeout(holdTimer.current);
     down(e);
     // a finger held still anywhere but on a group (those have their own timer: they are picked
@@ -890,6 +893,7 @@ export function Score() {
     holdAt.current = { x: x0, y: y0 };
     const cx = e.clientX;
     const cy = e.clientY;
+    holdSince.current = performance.now();
     holdTimer.current = window.setTimeout(() => {
       const now = gesture.current;
       if (now !== gs || locked.current || (now.kind === 'sweep' && now.moved)) return;
@@ -1274,6 +1278,22 @@ export function Score() {
     const cv = canvasRef.current;
     if (!g || !gs || !cv) return;
     const [x, y] = point(cx, cy);
+
+    // one line: a finger held still long enough owns the touch, even if the hold's timer has
+    // not run yet (a busy page runs it late, and the first move would scroll instead)
+    if (
+      g.line &&
+      gs.kind === 'sweep' &&
+      gs.touch &&
+      !gs.moved &&
+      !held.current &&
+      !locked.current &&
+      holdSince.current &&
+      performance.now() - holdSince.current >= LONG_PRESS_MS
+    ) {
+      clearTimeout(holdTimer.current);
+      lock();
+    }
 
     if (held.current) {
       // the menu is open under a finger that is still down: a clear move puts it away and

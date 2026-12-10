@@ -139,6 +139,7 @@ test('one line by touch: a swipe scrolls it, a held finger dragged selects', asy
     600,
   );
   await expect(page.getByTestId('caretname')).toContainText('4 pulses');
-  expect(await scrollLeft(page)).toBeLessThan(4);
+  // it stays put (a busy browser may pan a few pixels before the finger is past the threshold)
+  expect(await scrollLeft(page)).toBeLessThan(12);
   await expectSeq(page, DEFAULT_SEQ);
 });
