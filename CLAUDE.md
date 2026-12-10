@@ -375,6 +375,13 @@ cycle downbeat, beat click, optional soft ticks, a drum stroke per sounding grou
 - Playing: the music moves under the playhead at `LEAD` (30 %) of the screen (rAF glide, so loops
   and build steps glide); a swipe / wheel / the map pauses following for `HAND_MS` (2.5 s). The
   stage follows the same way (a build's newest group).
+- **Follow or stay put** (user request): `ui.follow` (device pref, default on; `setFollow` /
+  `toggleFollow` in state/zoom.ts, key **⌥F**, the playhead button `data-testid="follow"` beside
+  the map, "While playing: Follow the music | Stay put" in the settings). Off, neither the line's
+  glide nor the rows' `followEdit` scrolls; the stage always follows (the button is hidden there).
+- **The peek** (`.line-peek` in LineMap): a mouse hovering the map, or a finger dragging along it,
+  shows the music there (about two bars, tiles with sizes, bar lines red) and "Bar 5 · beat 2"
+  above the map. The map, the peek and the button sit in `.line-map-row` (keep-in-view uses it).
 - Keep-in-view also scrolls sideways (and keeps the map above the dock); drags auto-scroll near
   the line's edges. ↑ ↓ move the caret a bar (`caretRow`). Breaks show as a small ↵ (accent).
 - Touch on one line: `touch-action: pan-x pan-y`; a swipe scrolls (`claim` → 'scroll' unless the

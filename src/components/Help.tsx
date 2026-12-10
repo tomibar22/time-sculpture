@@ -509,15 +509,18 @@ export function Help() {
               <b>The score: One line</b> in the settings. It has its own zoom: how much the
               screen&apos;s width holds (from a beat to 16 bars). Swipe it sideways (a trackpad, or
               ⇧ + the wheel), or use the map under it: the whole piece in miniature, with a window
-              around what you see; press anywhere to go there, or drag the window. The caret and the
-              selection are kept in view.
+              around what you see; press anywhere to go there, or drag the window. Over the map (or
+              while a finger drags along it) a small window shows the music there and its bar. The
+              caret and the selection are kept in view.
             </p>
             <p>
               While it plays, the music moves under the playhead, which stays a third of the way in;
-              scroll by hand to look ahead and it comes back after a moment. ↑ ↓ move the caret a
-              bar. By touch a swipe scrolls: to select, hold a finger on the beat numbers (or in the
-              open space) and drag, or drag the knob under the caret; to move a group, select it and
-              drag it, or hold it. Line breaks are kept for the rows (a small ↵ marks them).
+              scroll by hand to look ahead and it comes back after a moment. The playhead button
+              beside the map (or ⌥F, or <b>While playing</b> in the settings) turns following off,
+              so the score stays where you put it; in rows too. ↑ ↓ move the caret a bar. By touch a
+              swipe scrolls: to select, hold a finger on the beat numbers (or in the open space) and
+              drag, or drag the knob under the caret; to move a group, select it and drag it, or
+              hold it. Line breaks are kept for the rows (a small ↵ marks them).
             </p>
           </details>
           <details className="help-topic">
@@ -775,6 +778,10 @@ export function Help() {
                     <kbd>⌥L</kbd>
                   </dt>
                   <dd>rows, or one line that scrolls sideways</dd>
+                  <dt>
+                    <kbd>⌥F</kbd>
+                  </dt>
+                  <dd>while playing, follow the music or stay put</dd>
                   <dt>
                     <kbd>F</kbd>
                   </dt>

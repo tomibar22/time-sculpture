@@ -61,6 +61,14 @@ export const LineViewIcon = () => (
     <path d="M4 9.5 1.5 12 4 14.5M20 9.5l2.5 2.5-2.5 2.5" />
   </svg>
 );
+/** A playhead with the music moving past it: the score follows what plays. */
+export const FollowIcon = () => (
+  <svg {...base}>
+    <path d="M15 7v13" />
+    <path d="M12 4h6l-3 3.2z" fill="currentColor" />
+    <path d="M3 11h8M5.5 15h5.5" />
+  </svg>
+);
 /** Three brackets under a line: the outline of the statements. */
 export const OutlineIcon = () => (
   <svg {...base}>

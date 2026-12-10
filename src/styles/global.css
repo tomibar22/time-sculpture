@@ -365,11 +365,75 @@ canvas.line-margin {
   opacity: 0.88;
   transform: translate(-50%, 0);
 }
+/* the map, the peek above it and the follow switch beside it */
+.line-map-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+.line-map-box {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.line-peek {
+  position: absolute;
+  left: 6px;
+  bottom: calc(100% + 4px);
+  z-index: 4;
+  padding: 4px 6px 6px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.line-peek.on {
+  opacity: 1;
+}
+.line-peek span {
+  display: block;
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 2px 2px;
+}
+.line-peek canvas {
+  display: block;
+  width: 196px;
+  height: 40px;
+}
+.line-follow {
+  flex: 0 0 auto;
+  /* the score reaches into the panel's padding: keep the button off the card's edge */
+  margin-right: 10px;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--faint);
+}
+.line-follow[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+@media (hover: hover) {
+  .line-follow:hover {
+    background: var(--soft);
+  }
+}
 canvas.line-map {
   display: block;
   width: 100%;
   height: 34px;
-  margin-top: 2px;
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -377,6 +441,7 @@ canvas.line-map {
   -webkit-tap-highlight-color: transparent;
 }
 @media (prefers-reduced-motion: reduce) {
+  .line-peek,
   .line-where,
   .score-view::before,
   .score-view::after {
@@ -5603,4 +5668,8 @@ button.color-swatch[aria-pressed='true'] {
 }
 .stroke-keys .key.half {
   font-size: 1.05rem;
+}
+/* the stage always follows what plays */
+.stage .line-follow {
+  display: none;
 }

@@ -146,3 +146,51 @@ test('one line by touch: a swipe scrolls it, a held finger dragged selects', asy
   expect(await scrollLeft(page)).toBeLessThan(12);
   await expectSeq(page, DEFAULT_SEQ);
 });
+
+test('one line: the map peeks at the music; following can be switched off', async ({
+  page,
+  hasTouch,
+}) => {
+  await lineOn(page, hasTouch);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(level(page)).toHaveText('2 beats across');
+  await page.getByTestId('line-map').evaluate((n) => n.scrollIntoView({ block: 'center' }));
+  const map = (await page.getByTestId('line-map').boundingBox())!;
+  const peek = page.locator('.line-peek');
+  if (!hasTouch) {
+    // a mouse over the map: the music there and its bar, without going there
+    await page.mouse.move(map.x + map.width * 0.75, map.y + map.height / 2);
+    await expect(peek).toHaveClass(/on/);
+    await expect(peek).toContainText('Bar 2');
+    expect(await scrollLeft(page)).toBe(0);
+    await page.mouse.move(map.x + map.width / 2, map.y - 120);
+    await expect(peek).not.toHaveClass(/on/);
+  } else {
+    // a finger dragging along the map peeks while it drags, and the peek goes with the finger
+    const f = await fingers(page);
+    await f.swipe([
+      { x: map.x + M + 4, y: map.y + map.height / 2 },
+      { x: map.x + map.width * 0.75, y: map.y + map.height / 2 },
+    ]);
+    await expect(peek).not.toHaveClass(/on/);
+    await expect.poll(() => scrollLeft(page)).toBeGreaterThan(100);
+    await scroller(page).evaluate((n) => (n.scrollLeft = 0));
+  }
+  // following off (the button beside the map, or ⌥F): playing leaves the line where it is
+  const follow = page.getByTestId('follow');
+  await expect(follow).toHaveAttribute('aria-pressed', 'true');
+  await follow.click();
+  await expect(follow).toHaveAttribute('aria-pressed', 'false');
+  await settle(page, true);
+  const before = await scrollLeft(page);
+  await page.locator('.bigplay').first().click();
+  await page.waitForTimeout(2500);
+  expect(await scrollLeft(page)).toBe(before);
+  await page.locator('.bigplay').first().click();
+  // on again (kept on the device)
+  if (!hasTouch) await page.keyboard.press('Alt+KeyF');
+  else await follow.click();
+  await expect(follow).toHaveAttribute('aria-pressed', 'true');
+  await expectSeq(page, DEFAULT_SEQ);
+});
