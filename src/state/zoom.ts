@@ -128,3 +128,12 @@ export function diveAt(clientX: number, clientY: number): void {
   stopScroll();
   exitOverview(anchorAtPoint(clientX, clientY));
 }
+
+/** While playing, the score keeps what plays in sight, or stays where it was put (⌥F). */
+export function setFollow(on: boolean): void {
+  const st = useUiStore.getState();
+  if (st.follow === on) return;
+  st.set({ follow: on });
+  hud(on ? 'Follows the music' : 'Stays where it is');
+}
+export const toggleFollow = (): void => setFollow(!useUiStore.getState().follow);

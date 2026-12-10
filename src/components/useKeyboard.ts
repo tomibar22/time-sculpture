@@ -62,7 +62,7 @@ import {
   toggleDoubleBarAt,
   toggleRepeatOver,
 } from '../state/actions';
-import { toggleOverview, toggleScoreView, zoomStep } from '../state/zoom';
+import { toggleOverview, toggleFollow, toggleScoreView, zoomStep } from '../state/zoom';
 import { buildStep, buildTo, enterStage, exitStage, setBuild } from '../state/stage';
 
 const isTyping = (t: EventTarget | null) =>
@@ -249,6 +249,9 @@ export function useKeyboard() {
         // ⌥L: rows, or the whole piece on one line that scrolls sideways
         if (e.code === 'KeyL' && !mod && !e.shiftKey)
           return void (e.preventDefault(), toggleScoreView());
+        // ⌥F: while playing, follow the music or stay put
+        if (e.code === 'KeyF' && !mod && !e.shiftKey)
+          return void (e.preventDefault(), toggleFollow());
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           const dir = e.key === 'ArrowLeft' ? -1 : 1;

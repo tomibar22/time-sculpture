@@ -6,7 +6,7 @@ import type { MoveMode } from '../state/store';
 import { ChevronIcon } from './Icons';
 import { ZoomControl } from './ZoomControl';
 import { RowsControl } from './RowsControl';
-import { setScoreView } from '../state/zoom';
+import { setFollow, setScoreView } from '../state/zoom';
 import { Stepper } from './Stepper';
 
 const MODES: { m: MoveMode; label: string }[] = [
@@ -101,6 +101,7 @@ export function Toolbar() {
           <RowsControl />
         </div>
         <ScoreViewField />
+        <FollowField />
         <div className="field wrap-field">
           <span id="lbl-move">Dragging moves by</span>
           <div className="segs text" role="group" aria-labelledby="lbl-move">
@@ -124,6 +125,34 @@ export function Toolbar() {
             ))}
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** While playing: the score keeps what plays in sight, or stays where it was put (⌥F). */
+function FollowField() {
+  const on = useUiStore((s) => s.follow);
+  return (
+    <div className="field wrap-field">
+      <span id="lbl-follow">While playing</span>
+      <div className="segs text" role="group" aria-labelledby="lbl-follow">
+        {(
+          [
+            [true, 'Follow the music', 'The score scrolls to keep what plays in sight (⌥F)'],
+            [false, 'Stay put', 'The score stays where you left it (⌥F)'],
+          ] as const
+        ).map(([v, label, title]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={on === v}
+            title={title}
+            onClick={() => setFollow(v)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );

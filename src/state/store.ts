@@ -117,6 +117,8 @@ export interface DevicePrefs {
   scoreView?: ScoreView;
   /** The one-line view's zoom: how many bars the screen's width holds (below 1, a share of one). */
   lineZoom?: number;
+  /** While playing, the score keeps what plays in sight (off: it stays where it was put). */
+  follow?: boolean;
   /** What was written last from Fill, Land or Vary (sizes, newest first), to go back to. */
   recentFills: number[][];
   /** Land: the patterns landed last (newest first), offered when the pattern is empty. */
@@ -195,6 +197,7 @@ function loadPrefs(): Partial<DevicePrefs> {
     if (p.scoreView === 'rows' || p.scoreView === 'line') out.scoreView = p.scoreView;
     if (typeof p.lineZoom === 'number' && p.lineZoom >= 0.25 && p.lineZoom <= 64)
       out.lineZoom = p.lineZoom;
+    if (typeof p.follow === 'boolean') out.follow = p.follow;
     const sizesList = (v: unknown, max: number) =>
       Array.isArray(v)
         ? v
@@ -363,6 +366,8 @@ export interface UiState {
   scoreView: ScoreView;
   /** The one-line view's zoom: bars across the screen (below 1, a share of a bar). */
   lineZoom: number;
+  /** While playing, the score keeps what plays in sight (device preference; not on the stage). */
+  follow: boolean;
   /** A short label shown while zooming. */
   zoomHud: { text: string; at: number } | null;
   /** Stretch rows that end early (at a line break, or the last row) to the full width. */
@@ -563,6 +568,7 @@ export const useUiStore = create<UiState>((set) => ({
   overview: false,
   scoreView: 'rows',
   lineZoom: 2,
+  follow: true,
   zoomHud: null,
   fitRows: false,
   ticks: true,
@@ -690,6 +696,7 @@ useUiStore.subscribe((s, p) => {
     s.hintSeen !== p.hintSeen ||
     s.scoreView !== p.scoreView ||
     s.lineZoom !== p.lineZoom ||
+    s.follow !== p.follow ||
     s.recentFills !== p.recentFills ||
     s.landRecent !== p.landRecent
   )
@@ -720,6 +727,7 @@ useUiStore.subscribe((s, p) => {
       hintSeen: s.hintSeen,
       scoreView: s.scoreView,
       lineZoom: s.lineZoom,
+      follow: s.follow,
       recentFills: s.recentFills,
       landRecent: s.landRecent,
     });

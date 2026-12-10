@@ -519,7 +519,7 @@ export function Score() {
       const sung = s.melodyInput && g.mel[r1]! > 0;
       const top = box.top + (sung && r0 === r1 ? melY(g, r0) - 3 * SP : melY(g, r0)) - 8;
       // one line: the map under it too (it is the line's scrollbar), when there is room
-      const map = g.line ? document.querySelector('.line-map')?.getBoundingClientRect() : null;
+      const map = g.line ? document.querySelector('.line-map-row')?.getBoundingClientRect() : null;
       const bottom = sung
         ? box.top + melY(g, r1) + g.mel[r1]! + 4
         : map
@@ -612,7 +612,7 @@ export function Score() {
     const followEdit = (s: ReturnType<typeof ui>) => {
       const g = geo.current;
       const cv = canvasRef.current;
-      if (s.stage || s.playhead === null || !g || !cv) return void (editRow = -1);
+      if (s.stage || !s.follow || s.playhead === null || !g || !cv) return void (editRow = -1);
       const r = rowOf(g, Math.min(s.playhead, g.grid.NB - 1e-6));
       if (r === editRow || gesture.current) return;
       editRow = r;
@@ -764,6 +764,8 @@ export function Score() {
         focus = s.stagePrefs.buildDir === 'start' ? Math.max(0, rv.b - 1e-6) : rv.a;
       }
       if (!g?.line || !sc || focus === null || s.overview) return null;
+      // following can be switched off in the editor (the stage always follows)
+      if (!s.stage && !s.follow) return null;
       if (performance.now() < handUntil.current || gesture.current) return null;
       const x = rowX(g.rows[0]!, Math.min(focus, g.grid.NB));
       const max = sc.scrollWidth - sc.clientWidth;
@@ -789,7 +791,8 @@ export function Score() {
         s.playhead === p.playhead &&
         s.build === p.build &&
         s.stage === p.stage &&
-        s.scoreView === p.scoreView
+        s.scoreView === p.scoreView &&
+        s.follow === p.follow
       )
         return;
       if (!raf) raf = requestAnimationFrame(step);
