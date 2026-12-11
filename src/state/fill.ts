@@ -195,19 +195,41 @@ function landingResult(l: E.PatternLanding): { r: E.OpResult; b: number } | null
     return { r, b: region.b >= grid.TS ? g2.TS : g2.pre[endBeat]! };
   }
   const shift = ui().landShift;
-  const sounds: E.GroupSpec[] = l.sizes.map((n) => ({ n, kind: 'sound' }));
+  const quiet = new Set(l.rests ?? []);
+  const sounds: E.GroupSpec[] = l.sizes.map((n, i) => ({
+    n,
+    kind: quiet.has(i) ? 'rest' : 'sound',
+  }));
   if (shift < 0) {
     const k = -shift;
     sounds.push({ n: k, kind: l.on1 ? 'sound' : 'rest' });
-    return { r: E.fillRange(d, start, region.b, sounds), b: region.b };
+    return { r: accented(E.fillRange(d, start, region.b, sounds), l, start), b: region.b };
   }
-  const r = E.fillRange(d, start, region.b + shift, sounds);
+  const r = accented(E.fillRange(d, start, region.b + shift, sounds), l, start);
   // the last tile "on the 1" at the very end of the piece is the arrival there: shown and heard
   // (user request), in the same undo step
   const atEnd = l.on1 && shift === 0 && region.b >= E.buildGrid(d.meter).TS;
   if (atEnd && r.report.ok && E.arrivalOf(r.doc) === 'off')
     return { r: { ...r, doc: E.setArrival(r.doc, 'beat') }, b: region.b };
   return { r, b: region.b };
+}
+
+/** A landing's accented tiles (a countdown's landing strokes), found by where they begin. */
+function accented(r: E.OpResult, l: E.PatternLanding, start: number): E.OpResult {
+  if (!r.report.ok || !l.accents?.length) return r;
+  const want = new Set<number>();
+  let at = start;
+  l.sizes.forEach((n, i) => {
+    if (l.accents!.includes(i)) want.add(at);
+    at += n;
+  });
+  const ids: E.ItemId[] = [];
+  at = 0;
+  for (const x of r.doc.items) {
+    if (x.kind === 'sound' && want.has(at)) ids.push(x.id);
+    at += x.n;
+  }
+  return { ...r, doc: E.setAccents(r.doc, ids, true) };
 }
 
 /** Land a pattern: show it in the score, ending where the region ends (not written). */

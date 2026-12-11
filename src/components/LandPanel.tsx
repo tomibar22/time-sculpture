@@ -31,6 +31,9 @@ const HEADS: Record<E.LandingKind, [string, string]> = {
   yati4: ['Yati ×4', 'four times: the mean may fall between two sizes (5 6 7 8 = 4×6½)'],
   speeds: ['Speeds', 'the same strokes faster and faster (or slower)'],
   expanding: ['Expanding', 'each time the phrase before and a cell a step longer'],
+  series: ['Countdown', 'said again and again, its main size a step shorter (or longer) each time'],
+  spaced: ['Spaced', 'one statement in each equal part, each landing where its part ends'],
+  thick: ['Thicker', 'every stroke said k times, every gap k times as long: lands k times as far'],
   korvai: ['Korvai', 'a yati of strokes drawn into a mora'],
   nested: ['Tihai of tihais', 'nine statements: the inner tihais land first'],
   chain: ['Chain of tihais', 'statements shrink as the gaps grow: one begins every so many pulses'],
@@ -51,6 +54,9 @@ const ORDER: E.LandingKind[] = [
   'yati4',
   'speeds',
   'expanding',
+  'series',
+  'spaced',
+  'thick',
   'gati',
   'korvai',
   'nested',
@@ -70,6 +76,9 @@ const NOTED = new Set<E.LandingKind>([
   'yati4',
   'speeds',
   'expanding',
+  'series',
+  'spaced',
+  'thick',
   'gati',
   'korvai',
   'nested',
@@ -135,6 +144,21 @@ export function LandPanel() {
     return d;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region?.a, region?.b, version]);
+  /** Pulses in a bar when every bar the region touches has the same number (spaced ways). */
+  const bar = useMemo(() => {
+    if (!region) return 0;
+    const m = useDocStore.getState().doc.meter;
+    const grid = E.buildGrid(m);
+    const map = E.barMap(m);
+    const b0 = map.barOf[E.beatOfPulse(grid, region.a)] ?? 0;
+    const b1 = map.barOf[E.beatOfPulse(grid, Math.max(region.a, region.b - 1))] ?? 0;
+    const len = (i: number) =>
+      grid.pre[map.barStarts[i + 1] ?? grid.NB]! - grid.pre[map.barStarts[i]!]!;
+    const n = len(b0);
+    for (let i = b0; i <= b1; i++) if (len(i) !== n) return 0;
+    return n;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region?.a, region?.b, version]);
   /** The same strokes at three speeds of the beat: only for a stretch of whole beats. */
   const gati = useMemo((): E.PatternLanding[] => {
     if (ls || shift || !region || !sizesPattern.length) return [];
@@ -160,9 +184,9 @@ export function LandPanel() {
   const all = useMemo(() => {
     const ways = ls
       ? E.lsLandings(RL, lsPattern, { on1 })
-      : E.patternLandings(RL, sizesPattern, { on1, beat });
+      : E.patternLandings(RL, sizesPattern, { on1, beat, bar });
     return [...ways, ...gati].sort((x, y) => rankOf(x.kind) - rankOf(y.kind));
-  }, [RL, ls, lsPattern, sizesPattern, on1, beat, gati]);
+  }, [RL, ls, lsPattern, sizesPattern, on1, beat, bar, gati]);
   /** Where each way begins, and whether that is a strong place. */
   const places = useMemo(() => {
     const d = useDocStore.getState().doc;
@@ -310,7 +334,10 @@ export function LandPanel() {
         }
       : {
           sizes: l.lead ? [l.lead, ...l.sizes] : l.sizes,
-          rests: l.lead ? [0] : undefined,
+          rests:
+            l.lead || l.rests
+              ? [...(l.lead ? [0] : []), ...(l.rests ?? []).map((i) => i + (l.lead ? 1 : 0))]
+              : undefined,
           gaps: l.gaps?.map((i) => i + (l.lead ? 1 : 0)),
         };
   const title = (l: E.PatternLanding) =>
