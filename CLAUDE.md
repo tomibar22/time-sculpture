@@ -16,6 +16,8 @@ breadth. Every gesture has a keyboard and a button equivalent.
 
 - The user wants every milestone **merged into `main` and pushed** (they review on Vercel).
   Develop on the session's branch, then fast-forward/merge into `main` and push both.
+- `vercel.json` turns off Vercel deployments of `claude/**` branches (their previews failed at the
+  Neon integration's database provisioning and emailed the user each push); only `main` deploys.
 - Small, well-named commits. After each milestone, report: what works, what's next, decisions.
 - Keep this file updated when the model, conventions, or tokens change.
 
