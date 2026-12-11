@@ -58,6 +58,8 @@ src/engine/        pure TS, no React/DOM. Fully unit + property tested.
   speeds.ts        speeds (laykari): one phrase at several speeds, 3 3 3 · 2 2 2 · 1 1 1
   longshort.ts     long–short shapes ("L S S"): parseLS, longShortOf, realizeLS, lsLandings
   expanding.ts     expanding phrases: each the one before + a cell a step longer (study 7, Mani)
+  series.ts        countdowns (X X X 3 3, X 10 → 1), spaced or back to back; a yati said thicker
+                   (3 1 4 1 5 → 3 3 2 4 4 2 5 5) (study 10, Shapes on 7)
   longforms.ts     Land's long forms: korvai, tail, halving (kuraippu), chain, nested, gati
   outline.ts       outlineOf (statements of a passage), whereWords / isOnOne (where a pulse is)
   notation.ts      the notation layer: strokes inside a group (drums), notes (valuesFor, notesOf)
@@ -1359,6 +1361,25 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   pattern as the one that changes (`Xs`; the most frequent first), so `1 2 1 2 1 2 1` gives the
   held 2s 1 → 2 → 3; `outlineOf` reads no inner tihai in a run of one size.
 - **Vary → Keep the ending** (`vary-rhyme`): locks the last ⌈n/3⌉ tiles (a kaida's rhyme).
+- **Shapes on 7** (study 10, Tomer's own, `docs/studies/shapes-on-7.md`, engine/series.ts):
+  - **Countdown** (`Series {template, xs, between, cut}`): one shape said 4+ times, its main size
+    X stepping ±1/±2 (`seriesOf`, `saySeries`, `seriesName` "Countdown 10 → 1", `seriesNote`
+    "X X X 3 3, 3 between"). Fill family `series` "Countdown" (after Expanding in LABELS, so
+    yati ×4 keeps study 8); `seriesFills`. Land kind `series` (`seriesWays`: the pattern = the
+    first statement, X its most frequent size or another; between none or one of its other sizes,
+    **written accented**: `PatternLanding.accents`, set by `accented()` in state/fill.ts).
+    `outlineOf` reads its statements (between tiles left out).
+  - Land kind `spaced`: one statement (a countdown's, or the pattern itself ×n) in each of n
+    equal parts, each ending where its part ends; the time before each is silence
+    (`PatternLanding.rests`, written as rests, drawn as gaps in the strip). Parts of whole bars
+    first (`LandOptions.bar`, from LandPanel: pulses per bar when every bar of the region has the
+    same); named "Countdown 10 → 1 · one every 2 bars". With on1 each last tile is its part's 1.
+    No air at all = not spaced (that is the plain way).
+  - Land kind `thick` "Twice over" …: `thicken(t, k)` / `thickened` (via `statementsOf`): each
+    stroke of the main size k times, every other tile (fixed, gaps) ×k, those accented; exactly
+    k times as long. `thickOf` reads it back; Fill's yati label says "· 3 1 4 1 5 twice over"
+    (`thickYatiLabel`). `yatiLabel` now also takes a cell of two main strokes with a gap.
+  - Land's duplicate rule counts rests: a way's identity is lead + sizes + rests.
 
 ### Calm round (user request: simple, clean, spacious, every capability kept)
 
