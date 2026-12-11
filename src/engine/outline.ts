@@ -11,6 +11,7 @@ import type { Grid } from './grid';
 import type { Meter } from './types';
 import { statementsOf } from './yati';
 import { phrasesOf, expandingOf } from './expanding';
+import { seriesOf } from './series';
 
 export interface OutlineSpan {
   /** Pulses from the passage's start. */
@@ -126,6 +127,19 @@ export function outlineOf(sizes: readonly number[]): OutlineSpan[] {
     }
     // a cut phrase lands where its missing last tile would begin: the passage's end
     out[out.length - 1]!.b = pos[N]!;
+    return out;
+  }
+  // a countdown: one shape said again and again, its main size stepping (series.ts, study 10);
+  // the tiles between are not part of a statement
+  const se = seriesOf(sizes);
+  if (se) {
+    const w = se.template.length + se.between.length;
+    se.xs.forEach((_, i) => {
+      const from = i * w;
+      const to = Math.min(N, from + se.template.length);
+      out.push({ a: pos[from]!, b: pos[to]!, depth: 0, kind: 'statement' });
+    });
+    if (se.cut) out[out.length - 1]!.b = pos[N]!;
     return out;
   }
   // a korvai: a yati of at least two tiles, then a mora (three statements) to the end; a mora

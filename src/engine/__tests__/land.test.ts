@@ -84,7 +84,7 @@ describe('landing a pattern: every way, for any pattern and stretch', () => {
             for (const i of l.gaps ?? []) expect(i).toBeLessThan(l.sizes.length);
             expect(seen.has(l.key)).toBe(false);
             seen.add(l.key);
-            const same = `${l.lead}:${l.sizes.join(' ')}`;
+            const same = `${l.lead}:${l.sizes.join(' ')}${l.rests ? `:r${l.rests.join('.')}` : ''}`;
             expect(seen.has(same)).toBe(false);
             seen.add(same);
           }

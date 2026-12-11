@@ -8,12 +8,17 @@ import type { GatiWay, LongWay } from './longforms';
 import { speedsName } from './speeds';
 import { expandingName, expandingNote, expandingWays, sayExpanding } from './expanding';
 import {
-  BALANCES,
-  YATI_SHAPES,
-  acrossPaths,
-  meanText,
-  templateOf,
-} from './yati';
+  overWords,
+  saySeries,
+  seriesBetween,
+  seriesName,
+  seriesNote,
+  seriesStatements,
+  seriesWays,
+  thickened,
+} from './series';
+import type { Series } from './series';
+import { BALANCES, YATI_SHAPES, acrossPaths, meanText, templateOf } from './yati';
 
 /** `even` and `free` are long–short ways (engine/longshort.ts); `yati` see engine/yati.ts. */
 export type LandingKind =
@@ -23,6 +28,9 @@ export type LandingKind =
   | 'yati4'
   | 'speeds'
   | 'expanding'
+  | 'series'
+  | 'spaced'
+  | 'thick'
   | 'korvai'
   | 'nested'
   | 'chain'
@@ -46,6 +54,10 @@ export interface PatternLanding {
   gap?: number;
   /** Which of `sizes` are those gap tiles. */
   gaps?: number[];
+  /** Which of `sizes` are silence (a spaced way: the time before each statement). */
+  rests?: number[];
+  /** Which of `sizes` are written accented (the landing stroke between a countdown's statements). */
+  accents?: number[];
   /** A shaped way: its name and a few words on what happens. */
   name?: string;
   note?: string;
@@ -76,6 +88,8 @@ export interface LandOptions {
    * beats are written as beat strokes (6 6), and ways whose gaps and start sit on beats come first.
    */
   beat?: number;
+  /** Pulses in a bar, when every bar of the stretch has the same number (spaced ways say bars). */
+  bar?: number;
 }
 
 const sum = (a: readonly number[]) => a.reduce((x, n) => x + n, 0);
@@ -116,6 +130,8 @@ export function patternLandings(
     const l: PatternLanding = { ...rest, sizes, lead: R - len };
     if (ends) l.landings = ends.map(([e, last]) => e - (opts.on1 ? last : 0));
     if (l.gaps) l.gaps = l.gaps.filter((i) => i < sizes.length);
+    if (l.rests) l.rests = l.rests.filter((i) => i < sizes.length);
+    if (l.accents) l.accents = l.accents.filter((i) => i < sizes.length);
     if (opts.on1) l.on1 = full[full.length - 1]!;
     out.push(l);
     return true;
@@ -190,6 +206,15 @@ export function patternLandings(
   }
   grown.sort((x, y) => x.lead - y.lead || x.times - y.times);
   out.push(...grown.slice(0, limit));
+
+  // a countdown, a spaced countdown, the pattern said thicker (engine/series.ts, study 10)
+  // (each written result once, here as everywhere: silences count as part of what is written)
+  for (const l of seriesLandings(R, pattern, opts, limit)) {
+    const id = `${l.lead}:${l.sizes.join(' ')}${l.rests ? `:r${l.rests.join('.')}` : ''}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(l);
+  }
 
   // the long forms (engine/longforms.ts): korvai, tihai of tihais, chain, tail, halving
   const on1 = !!opts.on1;
@@ -457,4 +482,154 @@ function speedWays(pattern: readonly number[]): YatiWay[] {
       }
     }
   return out;
+}
+
+/** "2 bars", "bar", "3 beats", "56 pulses": a stretch of P pulses in the stretch's own words. */
+function periodWords(P: number, opts: LandOptions): string {
+  const n = (k: number, w: string) => (k > 1 ? `${k} ${w}s` : w);
+  if (opts.bar && P % opts.bar === 0) return n(P / opts.bar, 'bar');
+  if (opts.beat && P % opts.beat === 0) return n(P / opts.beat, 'beat');
+  return n(P, 'pulse');
+}
+
+/**
+ * Study 10 (Shapes on 7):
+ * - `series`: the pattern is a countdown's first statement; X steps through 4 statements or
+ *   more, back to back or with a landing stroke between (accented). Exact fits first, then those
+ *   that count all the way to 1, then the longest.
+ * - `spaced`: the countdown (or the pattern itself) with one statement in every equal part of
+ *   the stretch, each ending where its part ends: on the 1 of every so many bars. With "Last tile
+ *   on the 1" each statement's last tile is the 1 of its part. Parts of whole bars first.
+ * - `thick`: the pattern said k times over (each stroke of its main size k times, every other
+ *   tile k times as long, those accented), so it lands k times as far.
+ */
+function seriesLandings(
+  R: number,
+  pattern: readonly number[],
+  opts: LandOptions,
+  limit: number,
+): PatternLanding[] {
+  const on1 = !!opts.on1;
+  const out: PatternLanding[] = [];
+  const seen = new Set<string>();
+  const keep = (l: PatternLanding) => {
+    const id = `${l.kind}:${l.lead}:${l.sizes.join(' ')}:${(l.rests ?? []).join('.')}`;
+    if (seen.has(id) || l.lead < 0 || !l.sizes.length) return;
+    seen.add(id);
+    out.push(l);
+  };
+  /** Written as a whole: the last tile dropped with "on the 1". */
+  const whole = (full: number[], more: Omit<PatternLanding, 'sizes' | 'lead' | 'on1'>) => {
+    const sizes = on1 ? full.slice(0, -1) : full;
+    const len = sizes.reduce((a, n) => a + n, 0);
+    const l: PatternLanding = { ...more, sizes, lead: R - len };
+    if (on1) l.on1 = full[full.length - 1]!;
+    if (l.accents) l.accents = l.accents.filter((i) => i < sizes.length);
+    if (l.gaps) l.gaps = l.gaps.filter((i) => i < sizes.length);
+    keep(l);
+  };
+  const ways = seriesWays(pattern);
+  const reaches = (s: Series) => (Math.min(...s.xs) === 1 ? 0 : 1);
+
+  // back to back
+  const back: PatternLanding[] = [];
+  for (const s of ways) {
+    const full = saySeries(s);
+    const before = out.length;
+    const between = seriesBetween(s);
+    whole(full, {
+      kind: 'series',
+      times: s.xs.length,
+      name: seriesName(s),
+      note: seriesNote(s),
+      gaps: between.length ? between : undefined,
+      accents: between.length ? between : undefined,
+      key: `ser${s.template.map((v) => v ?? 'x').join('.')}:${s.xs.join('.')}:${s.between.join('.')}`,
+    });
+    if (out.length > before) back.push(out.pop()!);
+  }
+  const reach = (l: PatternLanding) => (l.name && /→ 1( |$)/.test(l.name) ? 0 : 1);
+  back.sort((x, y) => x.lead - y.lead || reach(x) - reach(y) || y.times - x.times);
+
+  // spaced: one statement in each of n equal parts
+  const spaced: (PatternLanding & { rank: number[] })[] = [];
+  const space = (stmts: number[][], s: Series | null, key: string) => {
+    const n = stmts.length;
+    if (n < 2 || R % n) return;
+    const P = R / n;
+    const written = stmts.map((t) => (on1 ? t.slice(0, -1) : t));
+    if (written.some((t) => !t.length || t.reduce((a, v) => a + v, 0) > P)) return;
+    // no air between them: that is a plain countdown or repeat, not a spaced one
+    if (written.every((t) => t.reduce((a, v) => a + v, 0) === P)) return;
+    const sizes: number[] = [];
+    const rests: number[] = [];
+    let lead = 0;
+    written.forEach((t, i) => {
+      const air = P - t.reduce((a, v) => a + v, 0);
+      if (i === 0) lead = air;
+      else if (air > 0) {
+        rests.push(sizes.length);
+        sizes.push(air);
+      }
+      sizes.push(...t);
+    });
+    const every = periodWords(P, opts);
+    const l: PatternLanding & { rank: number[] } = {
+      kind: 'spaced',
+      sizes,
+      lead,
+      times: n,
+      rests: rests.length ? rests : undefined,
+      name: s ? `${seriesName(s)} · one every ${every}` : `×${n} · one every ${every}`,
+      note: `${s ? seriesNote(s) : pattern.join(' ')}, each ${on1 ? 'with its last tile on' : 'landing on'} the end of its ${every}`,
+      key: `spc${key}`,
+      rank: [opts.bar && P % opts.bar === 0 ? 0 : 1, s ? reaches(s) : 2, -n],
+    };
+    if (on1) l.on1 = stmts[n - 1]![stmts[n - 1]!.length - 1]!;
+    const before = out.length;
+    keep(l);
+    if (out.length > before) spaced.push(out.pop() as PatternLanding & { rank: number[] });
+  };
+  for (const s of ways)
+    if (!s.between.length)
+      space(
+        seriesStatements(s),
+        s,
+        `${s.template.map((v) => v ?? 'x').join('.')}:${s.xs.join('.')}`,
+      );
+  for (let n = 2; n <= 16; n++)
+    space(
+      Array.from({ length: n }, () => [...pattern]),
+      null,
+      `r${n}`,
+    );
+  spaced.sort((x, y) => {
+    for (let i = 0; i < x.rank.length; i++)
+      if (x.rank[i] !== y.rank[i]) return x.rank[i]! - y.rank[i]!;
+    return 0;
+  });
+
+  // said thicker: k times over
+  const thick: PatternLanding[] = [];
+  for (let k = 2; k <= 4; k++) {
+    const th = thickened(pattern, k);
+    if (!th) continue;
+    const before = out.length;
+    whole(th.sizes, {
+      kind: 'thick',
+      times: k,
+      name: `${overWords(k)[0]!.toUpperCase()}${overWords(k).slice(1)}`,
+      note: `each stroke of the main size ${k} times, the other tiles ${k} times as long: ${k} times as far`,
+      gaps: th.others,
+      accents: th.others,
+      key: `thk${k}`,
+    });
+    if (out.length > before) thick.push(out.pop()!);
+  }
+  // with "on the 1" the pattern as written is cut already: its thicker forms end on the 1 too
+  return [
+    ...back.slice(0, limit),
+    ...spaced.slice(0, limit).map(({ rank: _rank, ...l }) => l),
+    ...thick,
+  ];
 }

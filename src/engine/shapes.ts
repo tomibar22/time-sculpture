@@ -1,7 +1,8 @@
 import { countWays, fixedRng, sampleTiling, seedOf } from './count';
 import { speedFills, speedsAcrossLabel, speedsLabel } from './speeds';
-import { innerAcrossLabel, yatiFills, yatiLabel } from './yati';
+import { innerAcrossLabel, yatiFills } from './yati';
 import { expandingFills, expandingLabel } from './expanding';
+import { seriesFills, seriesLabel, thickYatiLabel } from './series';
 
 /**
  * Shapes: fills with an aesthetic logic (repeats, growing patterns, pyramids, refrains, even
@@ -14,6 +15,7 @@ export type ShapeFamily =
   | 'yati'
   | 'speeds'
   | 'expanding'
+  | 'series'
   | 'woven'
   | 'world'
   | 'repeat'
@@ -58,6 +60,11 @@ export const SHAPE_FAMILIES: { id: ShapeFamily; label: string; hint: string }[] 
     id: 'expanding',
     label: 'Expanding',
     hint: 'Each phrase says the one before and adds a cell that is itself a step longer: 7 1 4 · 7 1 4 2 4 · 7 1 4 2 4 3 4 (Karaikudi Mani); or turned round',
+  },
+  {
+    id: 'series',
+    label: 'Countdown',
+    hint: 'One shape said again and again, its main size a step shorter each time: 10 10 10 3 3 (3) 9 9 9 3 3 (3) … 1 1 1 3 3; or counting up',
   },
   {
     id: 'woven',
@@ -362,10 +369,11 @@ const LABELS: [ShapeFamily, (t: number[]) => string | null][] = [
   ['speeds', speedsAcrossLabel],
   ['woven', wovenLabel],
   ['repeat', repeatLabel],
-  ['yati', yatiLabel],
+  ['yati', thickYatiLabel],
   ['yati', innerAcrossLabel],
   ['turn', turnLabel],
   ['expanding', expandingLabel],
+  ['series', seriesLabel],
   ['additive', additiveLabel],
   ['grow', growLabel],
   ['pyramid', pyramidLabel],
@@ -541,6 +549,8 @@ export function shapeFills(
   for (const t of speedFills(R, S)) put(t);
   // expanding / contracting phrases: a cell added each time, itself a step longer (expanding.ts)
   for (const t of expandingFills(R, S)) put(t);
+  // countdowns: one shape said again and again, its main size a step shorter (series.ts)
+  for (const t of seriesFills(R, S)) put(t);
   // woven: two yatis in pairs of the same sum, one growing as the other shrinks
   for (let c = 3; c <= 32; c++) {
     if (R % c) continue;

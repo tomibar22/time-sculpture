@@ -6,12 +6,14 @@ import compound from '../../../docs/studies/compound-mora.timesculpture.json';
 import mani from '../../../docs/studies/expanding-mani.timesculpture.json';
 import mani2 from '../../../docs/studies/yati-four-mani.timesculpture.json';
 import mani3 from '../../../docs/studies/seven-strokes-mani.timesculpture.json';
+import shapes7 from '../../../docs/studies/shapes-on-7.timesculpture.json';
 import { patternLandings } from '../land';
 import { expandingOf, expandingTrades, phrasesOf } from '../expanding';
 import { shapeFills, shapeOf } from '../shapes';
 import { rebalances, statementsOf } from '../yati';
 import { halvings } from '../longforms';
 import { outlineOf } from '../outline';
+import { seriesOf, thickOf, thicken } from '../series';
 
 /** Studies 3–6 (docs/studies/): long forms from the literature, given back by the app. */
 const sizes = (p: { start: { pulses: number }[]; ending: { pulses: number }[] }) => [
@@ -177,5 +179,87 @@ describe('study 9: seven strokes, held longer (Karaikudi R. Mani)', () => {
     );
     expect(ys[0]).toMatchObject({ sizes: t, lead: 0, gap: 6 });
     expect(ys[0]!.note).toContain('1 X 1 X 1 X 1');
+  });
+});
+
+describe('study 10: shapes on 7 (Tomer)', () => {
+  // the phrases of the piece, cut at its silences; the last countdown runs straight on from the
+  // spaced one (no silence between), so it is split by length
+  const phrases: number[][] = [[]];
+  for (const g of shapes7.start as { pulses: number; rest?: boolean }[])
+    if (g.rest) phrases.push([]);
+    else phrases[phrases.length - 1]!.push(g.pulses);
+  const ps = phrases.filter((p) => p.length);
+  const joined = ps.pop()!;
+  const C = joined.slice(5);
+  ps.push(joined.slice(0, 5));
+  const [A1, A2, A3, ...B] = ps;
+  it('A: 3 1 4 1 5 said twice and three times over, 14, 28, 42 pulses', () => {
+    expect(A1).toEqual([3, 1, 4, 1, 5]);
+    expect(thicken(A1!, 2)).toEqual(A2);
+    expect(thicken(A1!, 3)).toEqual(A3);
+    expect([A1, A2, A3].map((p) => sum(p!))).toEqual([14, 28, 42]);
+    expect(thickOf(A3!)).toEqual({ base: A1, k: 3 });
+    expect(shapeOf(A2!)?.label).toBe('Widening 3 → 4 → 5 · X X, 2 between · 3 1 4 1 5 twice over');
+  });
+  it('A: Land gives the thicker ones back, the tiles between accented', () => {
+    const l = patternLandings(42, A1!).find((w) => w.kind === 'thick' && w.times === 3)!;
+    expect(l).toMatchObject({ sizes: A3, lead: 0 });
+    expect(l.accents!.map((i) => A3![i])).toEqual([3, 3]);
+  });
+  it('B: X X X 3 3, X 10 → 1, one every 2 bars, each landing on a 1', () => {
+    expect(B.map((p) => p[0])).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    // section B: beats 49 to 189 = 20 bars of 28 pulses; its first phrase begins at beat 54
+    const want = (l: { lead: number; sizes: number[]; rests?: number[] }) => {
+      expect(l.lead).toBe(20);
+      expect(l.sizes.filter((_, i) => !l.rests?.includes(i))).toEqual(B.flat());
+      let at = l.lead;
+      const ends: number[] = [];
+      l.sizes.forEach((n, i) => {
+        at += n;
+        if (!l.rests?.includes(i) && (i === l.sizes.length - 1 || l.rests?.includes(i + 1)))
+          ends.push(at);
+      });
+      expect(ends).toEqual(Array.from({ length: 10 }, (_, i) => 56 * (i + 1)));
+    };
+    const ways = patternLandings(560, [10, 10, 10, 3, 3], { bar: 28 });
+    const first = ways.find((w) => w.kind === 'spaced')!;
+    expect(first.name).toBe('Countdown 10 → 1 · one every 2 bars');
+    want(first);
+    // the same from X X X 3 3 3, its last 3 the 1 of each
+    const on1 = patternLandings(560, [10, 10, 10, 3, 3, 3], { bar: 28, on1: true });
+    want(on1.find((w) => w.kind === 'spaced')!);
+  });
+  it('C: the countdown back to back, a 3 between: exactly 9 bars', () => {
+    expect(sum(C)).toBe(252);
+    expect(seriesOf(C)).toEqual({
+      template: [null, null, null, 3, 3],
+      xs: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
+      between: [3],
+      cut: false,
+    });
+    expect(shapeOf(C)).toEqual({
+      family: 'series',
+      label: 'Countdown 10 → 1 · X X X 3 3, 3 between',
+    });
+    expect(outlineOf(C)).toHaveLength(10);
+    expect(outlineOf(C)[1]).toMatchObject({ a: 39, b: 72 });
+  });
+  it('C: Land gives it back, the 3s between accented; and with the 3 as the last tile on the 1', () => {
+    const l = patternLandings(252, [10, 10, 10, 3, 3]).find((w) => w.kind === 'series')!;
+    expect(l).toMatchObject({ sizes: C, lead: 0, name: 'Countdown 10 → 1' });
+    expect(l.accents).toHaveLength(9);
+    expect(l.accents!.every((i) => C[i] === 3 && C[i - 1] === 3)).toBe(true);
+    const m = patternLandings(252, [10, 10, 10, 3, 3, 3], { on1: true }).find(
+      (w) => w.kind === 'series',
+    )!;
+    expect(m).toMatchObject({ sizes: C, lead: 0, on1: 3 });
+  });
+  it('C: Fill builds it', () => {
+    expect(
+      shapeFills(252, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 400).some(
+        (f) => f.sizes.join(' ') === C.join(' '),
+      ),
+    ).toBe(true);
   });
 });

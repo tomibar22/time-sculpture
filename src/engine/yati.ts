@@ -440,8 +440,10 @@ export function yatiLabel(t: readonly number[]): string | null {
   const st = statementsOf(t, [3, 4]);
   if (!st || st.xs.every((x) => x === st.xs[0])) return null;
   // a cell of three tiles at least, one of them fixed (2 3 2 4 2 5 reads better as a refrain),
-  // or strokes of the main size alone with a gap between (Mani's 5 5 5 · 2 · 6 6 6 · 2 · …)
-  if (st.cell.length < 3 || (st.slots.length >= st.cell.length && !st.gap.length)) return null;
+  // or strokes of the main size alone with a gap between (Mani's 5 5 5 · 2 · 6 6 6 · 2 · …; two
+  // of them will do: 3 3 2 4 4 2 5 5, study 10)
+  const alone = st.slots.length >= st.cell.length;
+  if (alone ? !st.gap.length || st.cell.length < 2 : st.cell.length < 3) return null;
   // only a named way of sharing out (an accidental reading of a random fill is no yati)
   const name = balanceName(st.xs);
   if (!name) return null;
