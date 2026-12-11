@@ -12,6 +12,13 @@ and look right on desktop, iPad and iPhone. Check all three (e2e projects `deskt
 its code; rebuild cleanly. Priorities: musical-model correctness → calm, spacious UI → speed →
 breadth. Every gesture has a keyboard and a button equivalent.
 
+## Design principles
+
+Tomer's principle, in design and in everything: cleanliness, elegance, less is more. Say more with less. A character holding a gun doesn't need to wave it to be threatening; when something is strong, nothing else is needed. Before adding anything, ask whether it earns its place.
+
+- Hebrew names (album titles, pieces) stay in Hebrew letters, never transliterated.
+- His preferred palette (tomi.notes): Sky `#7D92AA`, Haze `#CED9D5`, Dark sand `#7A694D`, Horizon `#8C8E85`, Pale sky `#AFBBC0`, Sand `#88795F`. The default for anything new; an established palette stays unless he asks.
+
 ## Workflow
 
 - The user wants every milestone **merged into `main` and pushed** (they review on Vercel).
