@@ -52,6 +52,12 @@ describe('the Time Sculpture file (v2)', () => {
     expect(two.items.filter((x) => x.kind === 'sound').map((x) => x.n)).toEqual([5]);
     expect(two.chords).toEqual({ g1: 'G7' });
     expect(toSaved(back, 'Phrase', settings)).toEqual(f);
+    // read without the app: every layer numbered, with its strokes in time
+    expect(f.about).toMatch(/several layers/);
+    expect(f.layers!.map((l) => l.layer)).toEqual([1, 2]);
+    expect(f.layers![1]!.sounds).toEqual([
+      { at: 0, length: 1.666667, pulses: 5, bar: 1, beat: 1, chord: 'G7' },
+    ]);
   });
 
   it('keeps section ends (double bar lines)', () => {
@@ -79,7 +85,16 @@ describe('the Time Sculpture file (v2)', () => {
   it('lists the sounding groups in beats for other programs', () => {
     const f = toSaved(doc, 'Phrase', settings);
     // the 3 starts at pulse 2 = beat 0.5 and lasts 2 pulses of 4:1 + 1 of 3:1
-    expect(f.sounds![0]).toEqual({ at: 0.5, length: 0.833333, pulses: 3 });
+    expect(f.sounds![0]).toEqual({
+      at: 0.5,
+      length: 0.833333,
+      pulses: 3,
+      bar: 1,
+      beat: 1.5,
+      inBeat: '1/2',
+    });
+    // with a key to the file for whoever reads it without the app
+    expect(f.about).toMatch(/subdivision/);
     // the last 2 ends exactly on the next beat 1 (beat 8)
     const last = f.sounds![f.sounds!.length - 1]!;
     expect(last.at + last.length).toBeCloseTo(8);
@@ -181,7 +196,7 @@ describe('the Time Sculpture file (v2)', () => {
     const f = toSaved(mod, 'Mod', settings);
     expect(f.modulations).toEqual([{ atBeat: 4, from: 2, to: 3, beatsPerBar: 4 }]);
     // the last 2 (one local beat, 6..7 → 7..8) lasts 1.5 main beats and ends at 4 + 4 × 1.5 = 10
-    expect(f.sounds![1]).toEqual({ at: 8.5, length: 1.5, pulses: 2 });
+    expect(f.sounds![1]).toEqual({ at: 8.5, length: 1.5, pulses: 2, bar: 2, beat: 4 });
     const back = fromSaved(JSON.parse(JSON.stringify(f)));
     expect(back.doc.meter.sections).toEqual(mod.meter.sections);
     expect(back.doc.meter.cycles).toBe(mod.meter.cycles);

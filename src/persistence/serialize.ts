@@ -23,7 +23,7 @@ import {
   refitForm,
   strokesOf,
 } from '../engine';
-import { SPACE_ID } from '../engine';
+import { SPACE_ID, barMap } from '../engine';
 import { bodyOf, canonical, fitBody, layerView, MAX_LAYER_NAME, MAX_LAYERS } from '../engine';
 import type { Layer } from '../engine';
 
@@ -65,7 +65,41 @@ export interface FileSound {
   /** Length in beats. */
   length: number;
   pulses: number;
+  /** Where it begins in the written score: the bar (from 1) and the beat in it (from 1; 2.5 = halfway through beat 2). */
+  bar: number;
+  beat: number;
+  /** Off the beat: how far into its beat it begins, as a fraction ("1/3" of a beat of 3 pulses). */
+  inBeat?: string;
+  chord?: string;
+  accent?: true;
 }
+
+/**
+ * A plain-language key to the file, written at its top for whoever reads it without the app (a
+ * person, or a language model). Derived; ignored when the file is opened.
+ */
+const ABOUT = [
+  'A rhythmic composition from Time Sculpture. Time is counted in beats; every beat is split into',
+  '`subdivision[b]` equal pulses (beat b, from 0). A bar has `beatsPerCycle` beats (unless',
+  '`barPattern` or `modulations` say otherwise); `cycles` is the number of bars. The music is a',
+  'row of tiles ("groups"): each lasts `pulses` pulses: one stroke, held until the next tile',
+  'begins (`rest: true` = silence). `start` is written from the first pulse onwards; `ending` is',
+  'written backwards from the end, so it always lands on beat 1 of the bar after the piece; the',
+  'pulses between them are still empty ("open space"). `sounds` lists every stroke already placed',
+  'in time: `at` and `length` in beats from the very start, `bar` and `beat` counted from 1',
+  '(`inBeat` "1/3" = a third of the way into that beat), with its chord if any. Other fields are',
+  'named for what they are; their times are beats from 0: `repeats`, `modulations` (a new tempo by',
+  'a pulse equation), `phraseStarts`, `totals`, `muted`, `melody` (pitches, C4 = middle C),',
+  '`strokes` inside a tile (pulses; negative = the low drum). `about`, `sounds`, `playOrder` and',
+  'the `layer` numbers are derived, for reading only: the app ignores them when it opens the file.',
+].join(' ');
+const ABOUT_LAYERS = [
+  'This piece has several layers of tiles that play at the same time, like the staves of a score',
+  '(`layers`, in order, top to bottom). They share the bars, tempo and form; each has its own',
+  'subdivision, tiles and sound (`voice`: "drum" = a frame drum, "click" = a soft click). Layer 1',
+  'is the top-level `subdivision`, `start` and `ending`; every later layer carries its own, and',
+  'each layer lists its strokes in time as its own `sounds`.',
+].join(' ');
 
 /**
  * A layer of tiles (engine/layers.ts) in a file: its name and sound; every layer after the first
@@ -95,6 +129,8 @@ export interface SavedPiece {
   format: 'time-sculpture';
   version: 2;
   title: string;
+  /** Derived: a plain-language key to the file (ignored when reading). */
+  about?: string;
   /** Layers of tiles, when there are more than one (the first is the piece's own fields). */
   layers?: FileLayer[];
   /** Beats per minute. */
@@ -186,6 +222,9 @@ export interface SavedPiece {
 }
 
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** j/d in lowest terms ("2/4" → "1/2"). */
+const fraction = (j: number, d: number) => `${j / gcd(j, d)}/${d / gcd(j, d)}`;
 
 export function toSaved(
   doc0: Doc,
@@ -195,16 +234,29 @@ export function toSaved(
 ): SavedPiece {
   // saved with the first layer in focus: its fields are the piece's own, as before layers
   const doc = canonical(doc0);
-  const piece = toSavedOne(doc, title, settings, opts);
+  const one = toSavedOne(doc, title, settings, opts);
+  // the key to the file first, so it is read before anything else
+  const { format, version, ...rest } = one;
+  const piece: SavedPiece = {
+    format,
+    version,
+    ...(opts.sounds ? { about: doc.layers ? `${ABOUT} ${ABOUT_LAYERS}` : ABOUT } : {}),
+    ...rest,
+  };
   if (!doc.layers) return piece;
   piece.layers = doc.layers.map((l, k) => {
-    const meta: FileLayer = { name: l.name, voice: l.voice, ...(l.muted ? { muted: true } : {}) };
-    if (k === 0) return meta;
-    const own = toSavedOne(layerView(doc, k), '', settings, { sounds: false }) as unknown as Record<
+    const meta: FileLayer = {
+      ...(opts.sounds ? { layer: k + 1 } : {}),
+      name: l.name,
+      voice: l.voice,
+      ...(l.muted ? { muted: true } : {}),
+    };
+    const own = toSavedOne(layerView(doc, k), '', settings, opts) as unknown as Record<
       string,
       unknown
     >;
-    for (const key of LAYER_KEYS) if (own[key] !== undefined) meta[key] = own[key];
+    if (k > 0) for (const key of LAYER_KEYS) if (own[key] !== undefined) meta[key] = own[key];
+    if (opts.sounds) meta.sounds = own.sounds;
     return meta;
   });
   return piece;
@@ -327,17 +379,26 @@ function toSavedOne(
     },
   };
   if (opts.sounds) {
-    const { times } = buildGrid(doc.meter);
+    const { times, pre } = buildGrid(doc.meter);
+    const bm = barMap(doc.meter);
     const sounds: FileSound[] = [];
     let k = 0;
     for (const x of doc.items) {
-      if (x.kind === 'sound')
+      if (x.kind === 'sound') {
+        const t = times[k]!;
+        const b = Math.min(Math.floor(t + 1e-9), bm.NB - 1);
         // in beats of the main tempo, so modulated sections come out in real time
         sounds.push({
-          at: round(toMain(doc.meter, times[k]!)),
-          length: round(toMain(doc.meter, times[k + x.n]!) - toMain(doc.meter, times[k]!)),
+          at: round(toMain(doc.meter, t)),
+          length: round(toMain(doc.meter, times[k + x.n]!) - toMain(doc.meter, t)),
           pulses: x.n,
+          bar: (bm.barOf[b] ?? 0) + 1,
+          beat: round((bm.beatInBar[b] ?? 0) + 1 + (t - b)),
+          ...(k > pre[b]! ? { inBeat: fraction(k - pre[b]!, doc.meter.subdivision[b] ?? 1) } : {}),
+          ...(doc.chords?.[x.id] ? { chord: doc.chords[x.id] } : {}),
+          ...(doc.accents?.[x.id] ? { accent: true as const } : {}),
         });
+      }
       k += x.n;
     }
     piece.sounds = sounds;

@@ -35,7 +35,15 @@ test('save as JSON, then open the file again', async ({ page }) => {
     cycles: 2,
     start: [{ pulses: 2, rest: true }, { pulses: 3 }, { pulses: 3 }, { pulses: 2 }],
   });
-  expect(file.sounds[0]).toEqual({ at: 0.5, length: 0.75, pulses: 3 });
+  expect(file.sounds[0]).toEqual({
+    at: 0.5,
+    length: 0.75,
+    pulses: 3,
+    bar: 1,
+    beat: 1.5,
+    inBeat: '1/2',
+  });
+  expect(file.about).toContain('subdivision');
 
   // change the piece, then open the saved file: it comes back as a new library entry
   await page.keyboard.press('Escape');

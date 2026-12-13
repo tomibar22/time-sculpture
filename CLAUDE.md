@@ -1520,7 +1520,7 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
 
 - **One layer in focus, the others waiting**: a layer's **body** (`LayerBody`) is its
   subdivision, items, nextId, chords, colours, accents, strokes, arrival, melody, melodyStaves,
-  staves, tied, barTied. The focused layer's body *is* the document's own fields, so every op,
+  staves, tied, barTied. The focused layer's body _is_ the document's own fields, so every op,
   the caret, Fill / Land / Vary and the staves work on it unchanged; the others wait in
   `doc.layers[k].body` (`doc.focus` = which; no `layers` = one layer). `focusLayer` swaps bodies;
   `canonical` = layer 1 in focus (what is saved). Shared: bars, metre, sections, repeats, marks,
@@ -1553,7 +1553,11 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   Drum | Click, mute, ↑ ↓, remove asks twice), then "A new layer, each beat in 2…8" + Add
   (`add-layer`; closes the panel and the settings).
 - File: `layers` (docs/file-format.md); the first layer is the piece's own fields, so older
-  readers see layer 1. Exports (PDF prints the strips of `canonical`; MusicXML / MIDI: layer 1
+  readers see layer 1. **Readable without the app** (user request: a model given the JSON must
+  understand it): `about` (a plain-language key, first after format / version), every layer
+  numbered (`layer`) with its own derived `sounds`, and every sound says `bar`, `beat` (from 1),
+  `inBeat` ("1/3") and its `chord` / `accent`. Keep `ABOUT` in serialize.ts in step with the
+  format. Exports (PDF prints the strips of `canonical`; MusicXML / MIDI: layer 1
   only for now). e2e `layers.spec.ts`, unit `layers.test.ts`.
 - Next (not built): MusicXML / MIDI parts per layer; the outline / Land reading other layers;
   solo; per-layer volume.
