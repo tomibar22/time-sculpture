@@ -1550,7 +1550,7 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
 - UI: `LayersButton` (components/Layers.tsx) in the zoom group (`data-testid="layers"`, badge =
   focused layer); on phones it is in the settings instead (`layers-field`), one panel rendered
   (`text === phone`). Panel: rows (number + ratios + tiles = focus button `layer-N`, name field,
-  Drum | Click, mute, ↑ ↓, remove asks twice), then "A new layer, each beat in 2…8" + Add
+  Drum | Click, mute, ↑ ↓, remove asks twice), then "A new layer, each beat in 1…8" + Add
   (`add-layer`; closes the panel and the settings).
 - File: `layers` (docs/file-format.md); the first layer is the piece's own fields, so older
   readers see layer 1. **Readable without the app** (user request: a model given the JSON must

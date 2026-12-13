@@ -14,7 +14,7 @@ import {
 import { PHONE, useMedia } from './useMedia';
 import { LayersIcon, SpeakerIcon, TrashIcon } from './Icons';
 
-const RATIOS = [2, 3, 4, 5, 6, 7, 8];
+const RATIOS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /**
  * Layers of tiles (engine/layers.ts): a button in the score's head (with the number of the layer
@@ -119,7 +119,7 @@ function LayersPanel() {
                   onClick={() => setRatio(r)}
                 >
                   {r}
-                  <span className="sr-only"> pulses</span>
+                  <span className="sr-only">{r === 1 ? " pulse" : " pulses"}</span>
                 </button>
               ))}
             </div>

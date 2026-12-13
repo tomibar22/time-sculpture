@@ -40,6 +40,13 @@ describe('layers of tiles', () => {
     expect(v.chords).toEqual({ g1: 'C-7' });
   });
 
+  it('a layer may hold one pulse a beat (1:1)', () => {
+    const d = addLayer(base(), 1).doc;
+    valid(d);
+    expect(buildGrid(d.meter).TS).toBe(8);
+    expect(addLayer(base(), 0).report.ok).toBe(false);
+  });
+
   it('swaps bodies without losing anything', () => {
     let d = addLayer(base(), 3).doc;
     d = add(d, 3, 'sound', 'start').doc;

@@ -23,6 +23,7 @@ test('a second layer of tiles with its own subdivision', async ({ page }) => {
   await ready(page);
   await expectSeq(page, DEFAULT_SEQ);
   await openLayers(page);
+  await expect(page.getByRole('radio', { name: '1 pulse', exact: true })).toBeVisible();
   await page.getByRole('radio', { name: '3 pulses' }).click();
   await page.getByTestId('add-layer').click();
   // the new layer is in focus, empty, at 3:1 (8 beats × 3 = 24 pulses)
