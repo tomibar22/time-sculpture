@@ -6,7 +6,9 @@ import {
   carryStrokes,
   carryChords,
   carryColors,
+  carryLayers,
   cleanClickPattern,
+  focusedLayer,
 } from '../engine';
 import { DEFAULT_PALETTE, isPaletteId, setTilePalette } from '../score/colors';
 import type {
@@ -145,18 +147,20 @@ export const SPEED_EVERY = [1, 2, 3, 4, 6, 8];
 /** The mixer: the drum (tiles), the 1 of every bar, the other beats, the subdivision ticks. */
 export interface Mix {
   drum: number;
+  /** The tiles of click layers (engine/layers.ts). */
+  tock: number;
   one: number;
   beat: number;
   sub: number;
 }
 export type MixChannel = keyof Mix;
 /** Where every fader stands when untouched (the gain there is the voice's own level). */
-export const MIX_DEFAULT: Mix = { drum: 70, one: 70, beat: 70, sub: 70 };
+export const MIX_DEFAULT: Mix = { drum: 70, tock: 70, one: 70, beat: 70, sub: 70 };
 /**
  * How steeply a fader rises: the ticks are made very soft, so their fader reaches further (four
  * times louder at the top; the others twice).
  */
-const MIX_CURVE: Mix = { drum: 2, one: 2, beat: 2, sub: 4 };
+const MIX_CURVE: Mix = { drum: 2, tock: 2, one: 2, beat: 2, sub: 4 };
 /** A fader's gain: 1 at its default, 0 at the bottom, a few times louder at the top. */
 export const mixGain = (mix: Mix, ch: MixChannel) => (mix[ch] / MIX_DEFAULT[ch]) ** MIX_CURVE[ch];
 /** Stored mixes say which scale they are on (the first one had the ticks' default at 35). */
@@ -282,6 +286,11 @@ export interface DocState {
   redo: () => boolean;
   /** Replace the document without history (load from library / share link). */
   load: (doc: Doc) => void;
+  /**
+   * The same piece seen another way (another layer in focus): replaces the document without an
+   * undo step, keeping the history (every step there is whole in itself).
+   */
+  view: (doc: Doc) => void;
 }
 
 export const useDocStore = create<DocState>((set, get) => ({
@@ -293,9 +302,16 @@ export const useDocStore = create<DocState>((set, get) => ({
   commit: (doc0, label) => {
     const s = get();
     if (doc0 === s.doc) return;
-    const doc = carryArrival(
+    // what hangs on the tiles is carried within one layer only (ids are the layer's own)
+    const same = focusedLayer(s.doc).id === focusedLayer(carryLayers(s.doc, doc0)).id;
+    const doc = carryLayers(
       s.doc,
-      carryStrokes(s.doc, carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0)))),
+      same
+        ? carryArrival(
+            s.doc,
+            carryStrokes(s.doc, carryAccents(s.doc, carryColors(s.doc, carryChords(s.doc, doc0)))),
+          )
+        : doc0,
     );
     set({
       doc,
@@ -325,6 +341,7 @@ export const useDocStore = create<DocState>((set, get) => ({
     return true;
   },
   load: (doc) => set((s) => ({ doc, past: [], future: [], log: [], version: s.version + 1 })),
+  view: (doc) => set((s) => ({ doc, version: s.version + 1 })),
 }));
 
 /* ------------------------------------------------------------------ UI slice (not undoable) */
@@ -465,6 +482,8 @@ export interface UiState {
   hushed: boolean;
   /** The practice popover beside Play (count-in, tiles heard or silent). */
   practiceOpen: boolean;
+  /** The layers panel (components/Layers.tsx) is open. */
+  layersOpen: boolean;
   /** Its page: practice (tempo, count-in, tiles), the click pattern, the mixer. */
   practiceTab: 'practice' | 'click' | 'mix';
   /** While playing with a click pattern: the bar of its cycle that sounds now. */
@@ -623,6 +642,7 @@ export const useUiStore = create<UiState>((set) => ({
   tempoBoost: 0,
   hushed: false,
   practiceOpen: false,
+  layersOpen: false,
   practiceTab: 'practice',
   clickBarNow: null,
   clickPhase: null,

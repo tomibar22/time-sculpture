@@ -24,6 +24,8 @@ import {
   strokesOf,
 } from '../engine';
 import { SPACE_ID } from '../engine';
+import { bodyOf, canonical, fitBody, layerView, MAX_LAYER_NAME, MAX_LAYERS } from '../engine';
+import type { Layer } from '../engine';
 
 /**
  * The Time Sculpture file (version 2): plain, readable JSON meant to be easy to use elsewhere.
@@ -65,10 +67,36 @@ export interface FileSound {
   pulses: number;
 }
 
+/**
+ * A layer of tiles (engine/layers.ts) in a file: its name and sound; every layer after the first
+ * also carries its own part of a piece (`LAYER_KEYS`: subdivision, start / ending, arrival,
+ * melody, where its notes show), written exactly as the piece's own fields are.
+ */
+export interface FileLayer {
+  name: string;
+  voice: 'drum' | 'click';
+  muted?: boolean;
+  [key: string]: unknown;
+}
+/** The fields of a saved piece that belong to one layer. */
+const LAYER_KEYS = [
+  'subdivision',
+  'start',
+  'ending',
+  'arrival',
+  'melody',
+  'melodyStaff',
+  'notes',
+  'tiedNotes',
+  'barTiedNotes',
+] as const;
+
 export interface SavedPiece {
   format: 'time-sculpture';
   version: 2;
   title: string;
+  /** Layers of tiles, when there are more than one (the first is the piece's own fields). */
+  layers?: FileLayer[];
   /** Beats per minute. */
   tempo: number;
   beatsPerCycle: number;
@@ -160,10 +188,33 @@ export interface SavedPiece {
 const round = (x: number) => Math.round(x * 1e6) / 1e6;
 
 export function toSaved(
-  doc: Doc,
+  doc0: Doc,
   title: string,
   settings: PieceSettings,
   opts: { sounds?: boolean } = { sounds: true },
+): SavedPiece {
+  // saved with the first layer in focus: its fields are the piece's own, as before layers
+  const doc = canonical(doc0);
+  const piece = toSavedOne(doc, title, settings, opts);
+  if (!doc.layers) return piece;
+  piece.layers = doc.layers.map((l, k) => {
+    const meta: FileLayer = { name: l.name, voice: l.voice, ...(l.muted ? { muted: true } : {}) };
+    if (k === 0) return meta;
+    const own = toSavedOne(layerView(doc, k), '', settings, { sounds: false }) as unknown as Record<
+      string,
+      unknown
+    >;
+    for (const key of LAYER_KEYS) if (own[key] !== undefined) meta[key] = own[key];
+    return meta;
+  });
+  return piece;
+}
+
+function toSavedOne(
+  doc: Doc,
+  title: string,
+  settings: PieceSettings,
+  opts: { sounds?: boolean },
 ): SavedPiece {
   const si = spaceIndex(doc.items);
   const fg = (x: Item): FileGroup =>
@@ -312,6 +363,38 @@ interface Parsed {
 
 /** Parse and validate a file (v2, or the older v1). Throws with a readable message. */
 export function fromSaved(raw: unknown): Parsed {
+  const parsed = fromSavedOne(raw);
+  const p = raw as Record<string, unknown>;
+  const list = Array.isArray(p.layers) ? (p.layers as Record<string, unknown>[]) : [];
+  if (list.length < 2) return parsed;
+  const meta = (x: Record<string, unknown> | undefined, k: number) => ({
+    id: `L${k + 1}`,
+    name: typeof x?.name === 'string' ? x.name.slice(0, MAX_LAYER_NAME) : '',
+    voice: x?.voice === 'click' ? ('click' as const) : ('drum' as const),
+    ...(x?.muted === true ? { muted: true } : {}),
+  });
+  const NB = parsed.doc.meter.subdivision.length;
+  const layers: Layer[] = [meta(list[0], 0)];
+  list.slice(1, MAX_LAYERS).forEach((x, i) => {
+    // the piece with this layer's own fields in place of the first one's
+    const one: Record<string, unknown> = { ...p };
+    delete one.layers;
+    for (const key of LAYER_KEYS) {
+      if (x?.[key] !== undefined) one[key] = x[key];
+      else delete one[key];
+    }
+    try {
+      const body = fitBody(bodyOf(fromSavedOne(one).doc), NB);
+      layers.push({ ...meta(x, i + 1), body });
+    } catch {
+      /* a damaged layer is left out; the rest of the piece opens */
+    }
+  });
+  if (layers.length < 2) return parsed;
+  return { ...parsed, doc: { ...parsed.doc, layers, focus: 0 } };
+}
+
+function fromSavedOne(raw: unknown): Parsed {
   const p = raw as Record<string, unknown> | null;
   if (!p || p.format !== 'time-sculpture') throw new Error('Not a Time Sculpture file');
   if (p.version === 1) return fromV1(p);

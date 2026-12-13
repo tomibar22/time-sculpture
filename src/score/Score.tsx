@@ -13,6 +13,7 @@ import {
   selectedRegion,
 } from '../state/editing';
 import { outlineMarks } from '../state/outline';
+import { focusLayerAt } from '../state/layers';
 import { flipNote } from '../state/notation';
 import { noteAt } from './staff';
 import { diveAt, zoomStep } from '../state/zoom';
@@ -47,6 +48,7 @@ import {
   rowTop,
   rowX,
   slotAt,
+  stripAt,
   totalAt,
   xOf,
 } from './geometry';
@@ -106,7 +108,16 @@ type Gesture =
 
 const ui = () => useUiStore.getState();
 const setUi = (p: Parameters<ReturnType<typeof useUiStore.getState>['set']>[0]) => ui().set(p);
-const activeDoc = () => ui().preview ?? useDocStore.getState().doc;
+/** What is drawn: a preview (of a fill, a drag) with the piece's other layers, or the piece. */
+const withLayers = new WeakMap<Doc, Doc>();
+const activeDoc = () => {
+  const d = useDocStore.getState().doc;
+  const p = ui().preview;
+  if (!p || p.layers || !d.layers) return p ?? d;
+  let v = withLayers.get(p);
+  if (!v) withLayers.set(p, (v = E.carryLayers(d, p)));
+  return v;
+};
 
 /**
  * The overview's bars per row: the closest zoom (never closer than the current one) at which the
@@ -984,6 +995,12 @@ export function Score() {
     }
     // the notes' staff: a tap on a note sends its stroke to the other drum; a tap elsewhere selects
     // the tile above; a drag selects a range, as everywhere
+    // another layer's strip: a tap puts that layer in focus, at that place
+    if (h.zone === 'layer') {
+      const k = stripAt(g, h.r, y);
+      gesture.current = sweep(slotAt(g, x, y), x, y, touch, () => focusLayerAt(k, h.t));
+      return;
+    }
     if (h.zone === 'staff') {
       const note = noteAt(g, doc, x, y);
       const k = slotAt(g, x, y);

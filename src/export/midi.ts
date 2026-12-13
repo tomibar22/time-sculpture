@@ -11,6 +11,7 @@ import {
   sectionAt,
   pulseTime,
   strokesOf,
+  canonical,
 } from '../engine';
 import { HIGH_DRUM, LOW_DRUM } from './musicxml';
 import type { Doc } from '../engine';
@@ -54,7 +55,9 @@ interface Ev {
   bytes: number[];
 }
 
-export function midiFile(doc: Doc, title: string, tempo: number): Uint8Array {
+export function midiFile(doc0: Doc, title: string, tempo: number): Uint8Array {
+  // the first layer of tiles (the others are not written yet)
+  const doc = canonical(doc0);
   const grid = buildGrid(doc.meter);
   const bm = barMap(doc.meter);
   const tick = (beats: number) => Math.round(beats * MIDI_PPQ);

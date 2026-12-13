@@ -1,3 +1,4 @@
+import { layered } from '../layers';
 import { group, isSpace, mintIds, syncSpace, withBreaks, withMarks, withRowSizes } from '../doc';
 import { formOf, withForm } from '../form';
 import type { Form } from '../form';
@@ -150,7 +151,7 @@ const moveForm = (meter: Meter, starts: (t: number) => number, ends: (t: number)
  * the open space, otherwise silence (reported in `created`). A group the bar line cuts through
  * is split there.
  */
-export function insertBars(doc: Doc, atBar: number, n: number): OpResult {
+function insertBarsPlain(doc: Doc, atBar: number, n: number): OpResult {
   const { meter } = doc;
   const map = barMap(meter);
   const nBars = map.barStarts.length;
@@ -259,7 +260,7 @@ export function insertBars(doc: Doc, atBar: number, n: number): OpResult {
  * moves earlier with its marks. A group that begins before the cut keeps what is left of it; one
  * that began inside it and reaches past it loses its attack, so what is left is silence.
  */
-export function removeBars(doc: Doc, fromBar: number, count: number): OpResult {
+function removeBarsPlain(doc: Doc, fromBar: number, count: number): OpResult {
   const { meter } = doc;
   const map = barMap(meter);
   const nBars = map.barStarts.length;
@@ -424,3 +425,9 @@ export function clearRowSizes(doc: Doc): OpResult {
   void _r;
   return { doc: { ...doc, meter }, report: report() };
 }
+
+/** insertBars, for every layer of tiles (engine/layers.ts). */
+export const insertBars = layered(insertBarsPlain);
+
+/** removeBars, for every layer of tiles (engine/layers.ts). */
+export const removeBars = layered(removeBarsPlain);

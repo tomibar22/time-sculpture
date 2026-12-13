@@ -14,6 +14,8 @@ import {
   staffNotes,
   staffOver,
   totalLevels,
+  focusOf,
+  layersOf,
 } from '../engine';
 import type { Doc, Grid, Item, Note, NotesMode } from '../engine';
 import { rowLayout } from './rows';
@@ -101,6 +103,13 @@ export interface Geo {
   /** Space under every row's band for totals (0 when the piece has none). */
   under: number;
   /**
+   * The other layers of tiles (engine/layers.ts) as strips, in their order around the one in
+   * focus: `above` = the layers before it (strips at the top of every row's block, over its
+   * staves), `below` = the layers after it (under the band). Layer indices.
+   */
+  above: number[];
+  below: number[];
+  /**
    * Per row: the staff of the notation layer right above its names line and tiles (`STAFF_H`, or
    * 0 in a row without notes: a row is taller only where it has notes).
    */
@@ -133,6 +142,10 @@ const BAND_END = L.numH + L.gap1 + L.tileH + L.bandGap + L.bandH;
 
 /** Height of the staff of the notation layer above a row's tiles (where it has notes). */
 export const STAFF_H = 62;
+/** Height of one strip of another layer of tiles (its tiles, its ticks and the gap). */
+export const STRIP_H = 30;
+/** Height of a strip's tiles. */
+export const STRIP_TILE = 20;
 
 /** Height of the melody's staff (five lines in the middle, room for ledger lines and stems). */
 export const MEL_H = 112;
@@ -204,7 +217,20 @@ export function geometry(
   // totals first, then the extra brackets (their levels follow, index by index)
   const totalLv = totalLevels([...(doc.meter.totals ?? []), ...extra]);
   const under = totalLv.length ? (Math.max(...totalLv) + 1) * TOTAL_H + 2 : 0;
-  const stride = lane + L.numH + L.gap1 + L.tileH + L.bandGap + L.bandH + under + L.gapR;
+  const nLayers = layersOf(doc).length;
+  const focus = focusOf(doc);
+  const above = Array.from({ length: focus }, (_, i) => i);
+  const below = Array.from({ length: nLayers - 1 - focus }, (_, i) => focus + 1 + i);
+  const stride =
+    (nLayers - 1) * STRIP_H +
+    lane +
+    L.numH +
+    L.gap1 +
+    L.tileH +
+    L.bandGap +
+    L.bandH +
+    under +
+    L.gapR;
   // the rows that hold a named phrase mark get a line for the name above their numbers
   const names = rows.map(() => 0);
   const marks = doc.meter.marks ?? [];
@@ -252,6 +278,8 @@ export function geometry(
     names,
     tops,
     under,
+    above,
+    below,
     staff,
     notes,
     mel,
@@ -436,7 +464,23 @@ export const rowEndX = (g: Geo, r: number) => rowX(g.rows[r]!, g.rows[r]!.b0 + g
  * tiles and the band (user request: the notes stand above the tiles, the drums nearest them).
  */
 export const rowTop = (g: Geo, r: number) =>
-  g.tops[r]! + g.lane + g.mel[r]! + g.staff[r]! + g.names[r]!;
+  g.tops[r]! + g.lane + g.above.length * STRIP_H + g.mel[r]! + g.staff[r]! + g.names[r]!;
+/** Top of the strip of layer `k` in row r (another layer than the one in focus), or null. */
+export function stripY(g: Geo, r: number, k: number): number | null {
+  const i = g.above.indexOf(k);
+  if (i >= 0) return g.tops[r]! + g.lane + i * STRIP_H + 4;
+  const j = g.below.indexOf(k);
+  if (j >= 0) return rowTop(g, r) + BAND_END + j * STRIP_H + 6;
+  return null;
+}
+/** The layer whose strip is at height y in row r, or -1. */
+export function stripAt(g: Geo, r: number, y: number): number {
+  for (const k of [...g.above, ...g.below]) {
+    const y0 = stripY(g, r, k)!;
+    if (y >= y0 - 3 && y < y0 + STRIP_TILE + 5) return k;
+  }
+  return -1;
+}
 /** Top of a row's whole block: its lane (endings, modulations), then its names line. */
 export const blockTop = (g: Geo, r: number) => g.tops[r]!;
 /** A row's whole height, its lane, names line and the gap under it included. */
@@ -457,7 +501,7 @@ export function xOf(g: Geo, t: number): { x: number; r: number } {
   return { x: rowX(g.rows[r]!, t), r };
 }
 
-export type Zone = 'lane' | 'tiles' | 'totals' | 'staff' | 'melody';
+export type Zone = 'lane' | 'tiles' | 'totals' | 'staff' | 'melody' | 'layer';
 
 export interface Hit {
   r: number;
@@ -489,15 +533,19 @@ export function hit(g: Geo, x: number, y: number): Hit {
     // below the tiles: the band (and half the gap to the next row) paints subdivision, except
     // where totals hang under the band
     zone:
-      g.mel[r] && y >= melY(g, r) && y < melY(g, r) + g.mel[r]!
-        ? 'melody'
-        : g.staff[r] && y >= staffY(g, r) && y < staffY(g, r) + g.staff[r]!
-          ? 'staff'
-          : ry < L.numH + L.gap1 + L.tileH + 2
-            ? 'tiles'
-            : g.under && ry >= BAND_END && ry < BAND_END + g.under
-              ? 'totals'
-              : 'lane',
+      stripAt(g, r, y) >= 0
+        ? 'layer'
+        : g.mel[r] && y >= melY(g, r) && y < melY(g, r) + g.mel[r]!
+          ? 'melody'
+          : g.staff[r] && y >= staffY(g, r) && y < staffY(g, r) + g.staff[r]!
+            ? 'staff'
+            : ry < L.numH + L.gap1 + L.tileH + 2
+              ? 'tiles'
+              : g.under &&
+                  ry >= BAND_END + g.below.length * STRIP_H &&
+                  ry < BAND_END + g.below.length * STRIP_H + g.under
+                ? 'totals'
+                : 'lane',
     beat,
     outside: raw > row.nb + 0.15,
   };
@@ -675,14 +723,15 @@ export function hitTrimGrip(
 }
 
 /** Top of the totals under a row's band (level 0); level n is TOTAL_H × n lower. */
-export const totalsY = (g: Geo, r: number) => rowTop(g, r) + BAND_END + 2;
-/** Top of a row's melody staff (right under its lane, above the drum staff). */
+export const totalsY = (g: Geo, r: number) =>
+  rowTop(g, r) + BAND_END + g.below.length * STRIP_H + 2;
+/** Top of a row's melody staff (under its lane and the strips of earlier layers). */
 export function melY(g: Geo, r: number): number {
-  return g.tops[r]! + g.lane;
+  return g.tops[r]! + g.lane + g.above.length * STRIP_H;
 }
 /** Top of a row's drum staff (under the melody's, right above the names line and the tiles). */
 export function staffY(g: Geo, r: number): number {
-  return g.tops[r]! + g.lane + g.mel[r]!;
+  return melY(g, r) + g.mel[r]!;
 }
 /** Bottom of a row's lane (endings, modulations), the top of whatever is under it. */
 export const laneBottom = (g: Geo, r: number) => g.tops[r]! + g.lane;

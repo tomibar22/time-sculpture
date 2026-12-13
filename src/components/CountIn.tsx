@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import * as E from '../engine';
 import { stopPlayback } from '../audio/player';
 import { MAX_TEMPO, MIN_TEMPO } from '../state/defaults';
 import {
@@ -7,6 +8,7 @@ import {
   MIX_DEFAULT,
   SPEED_EVERY,
   SPEED_STEPS,
+  useDocStore,
   useUiStore,
 } from '../state/store';
 import type { Mix, MixChannel, SpeedUp, TilesMode } from '../state/store';
@@ -382,6 +384,7 @@ function SpeedUpRow() {
 
 const CHANNELS: [MixChannel, string, string][] = [
   ['drum', 'Drum', 'the tiles'],
+  ['tock', 'Click tiles', 'layers that click'],
   ['one', 'The 1', 'of every bar'],
   ['beat', 'Beats', 'the other beats'],
   ['sub', 'Subdivision', 'inside a beat'],
@@ -399,6 +402,8 @@ function Mixer() {
   const tiles = useUiStore((s) => s.tiles);
   const landDrum = useUiStore((s) => s.landDrum);
   const set = useUiStore((s) => s.set);
+  // the fader of click layers only when the piece has one
+  const clicking = useDocStore((s) => E.layersOf(s.doc).some((l) => l.voice === 'click'));
   const shown = (ch: MixChannel) =>
     (ch === 'beat' && !click) || (ch === 'sub' && !ticks) ? 0 : mix[ch];
   const move = (ch: MixChannel, v: number) => {
@@ -412,7 +417,7 @@ function Mixer() {
   const changed = mixChanged({ mix, click, ticks, landDrum });
   return (
     <div className="mixer" role="group" aria-label="Mix">
-      {CHANNELS.map(([ch, label, what]) => {
+      {CHANNELS.filter(([ch]) => ch !== 'tock' || clicking).map(([ch, label, what]) => {
         const v = shown(ch);
         return (
           <label key={ch} className={`mixer-row${v === 0 ? ' off' : ''}`}>

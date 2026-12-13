@@ -81,9 +81,14 @@ export function run(result: OpResult, opts: RunOpts): boolean {
   const joined = E.joinRests(result.doc);
   const next =
     joined !== result.doc &&
-    (result.doc.chords || result.doc.colors || result.doc.accents || result.doc.strokes)
+    (result.doc.chords ||
+      result.doc.colors ||
+      result.doc.accents ||
+      result.doc.strokes ||
+      result.doc.layers)
       ? {
           ...joined,
+          ...(result.doc.layers ? { layers: result.doc.layers, focus: result.doc.focus } : {}),
           ...(result.doc.strokes ? { strokes: result.doc.strokes } : {}),
           ...(result.doc.chords ? { chords: result.doc.chords } : {}),
           ...(result.doc.colors ? { colors: result.doc.colors } : {}),

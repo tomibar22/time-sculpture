@@ -502,6 +502,23 @@ export function Help() {
             </p>
           </details>
           <details className="help-topic">
+            <summary>Layers of tiles</summary>
+            <p>
+              A piece can have up to six layers of tiles, one under another like the staves of a
+              score, each with its own subdivision (3 over 4, 5 over 4, …) and its own sound: the
+              drum, or a soft click that is higher for short tiles and lower for long ones. The
+              layers button above the score (in the settings on a phone) adds one: pick how many
+              pulses a beat has and Add. The bars, the metre, repeats and marks are shared; the
+              tiles, chords, notes and melody belong to their layer.
+            </p>
+            <p>
+              One layer is in focus: it is written, filled and edited as always, with its staves and
+              its band. The others show as slim strips, each numbered in the margin. Tap a strip (or
+              ⌥1 … ⌥6) to work on that layer. In the panel each layer can be named, switched between
+              Drum and Click, muted, moved or removed. Click layers have their own fader in the Mix.
+            </p>
+          </details>
+          <details className="help-topic">
             <summary>One line</summary>
             <p>
               The score can also be one long line that scrolls sideways, so a phrase that runs over
@@ -778,6 +795,10 @@ export function Help() {
                     <kbd>⌥L</kbd>
                   </dt>
                   <dd>rows, or one line that scrolls sideways</dd>
+                  <dt>
+                    <kbd>⌥1 … ⌥6</kbd>
+                  </dt>
+                  <dd>work on that layer of tiles</dd>
                   <dt>
                     <kbd>⌥F</kbd>
                   </dt>

@@ -1,3 +1,4 @@
+import type { Layer } from './layers';
 /** Identifier of an item. Stable across edits. The space always has the id `SPACE_ID`. */
 export type ItemId = string;
 
@@ -229,6 +230,14 @@ export interface Doc {
    * Carried by the store's commit (`carryArrival`); the length of the piece is not changed.
    */
   readonly arrival?: Arrival;
+  /**
+   * The layers of tiles (engine/layers.ts), when there are more than one: every layer but the
+   * one in focus keeps its body here; the one in focus is the document's own fields. Absent = a
+   * piece of one layer.
+   */
+  readonly layers?: readonly Layer[];
+  /** Which layer is in focus (index into `layers`; 0 when absent). */
+  readonly focus?: number;
 }
 
 /** How the arrival on the 1 after the piece is shown (see `Doc.arrival`). */

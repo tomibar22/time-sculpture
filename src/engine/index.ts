@@ -29,3 +29,4 @@ export * from './longshort';
 export * from './notation';
 export * from './pitch';
 export * from './pitched';
+export * from './layers';

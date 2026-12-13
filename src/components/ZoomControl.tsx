@@ -4,6 +4,7 @@ import { levelText, toggleOverview, toggleScoreView, viewLevels, zoomStep } from
 import { toggleOutline } from '../state/outline';
 import { toggleNotesView } from '../state/notation';
 import { toggleMelodyView } from '../state/melody';
+import { LayersButton } from './Layers';
 import { FitIcon, LineViewIcon, NotesIcon, OutlineIcon, StaffIcon } from './Icons';
 
 /**
@@ -14,6 +15,7 @@ export function ZoomControl() {
   const line = useUiStore((s) => s.scoreView === 'line');
   const per = useUiStore((s) => (s.scoreView === 'line' ? s.lineZoom : s.perRow));
   const overview = useUiStore((s) => s.overview);
+  const stage = useUiStore((s) => s.stage);
   const meter = useDocStore((s) => s.doc.meter);
   const ls = viewLevels(line, meter.beatsPerCycle, meter.cycles);
   const level = overview ? 'Everything' : levelText(line, meter.beatsPerCycle, per);
@@ -56,6 +58,7 @@ export function ZoomControl() {
       <OutlineButton />
       <NotesViewButton />
       <MelodyViewButton />
+      {!stage && <LayersButton />}
     </div>
   );
 }

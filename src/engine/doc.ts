@@ -1,3 +1,4 @@
+import { layerErrors } from './layers';
 import { formErrors } from './form';
 import {
   buildGrid,
@@ -226,8 +227,10 @@ export function sequence(doc: Doc): { start: string[]; ending: string[] } {
 
 /** Returns a list of violated invariants (empty = valid). */
 export function checkInvariants(doc: Doc): string[] {
-  const errs: string[] = [];
+  const errs: string[] = [...layerErrors(doc)];
   const { meter } = doc;
+  // the shared form (marks, repeats, …) may stand on the pulses of any layer
+  const formMeter = unionMeter(doc);
   if (
     !Number.isInteger(meter.beatsPerCycle) ||
     meter.beatsPerCycle < MIN_BEATS ||
@@ -280,7 +283,7 @@ export function checkInvariants(doc: Doc): string[] {
   ] as const) {
     const list = meter[key];
     if (!list) continue;
-    const g = buildGrid(meter);
+    const g = buildGrid(formMeter);
     let prev = min - 1;
     for (const b of list) {
       const k = nearestPulse(g, b);
@@ -291,7 +294,7 @@ export function checkInvariants(doc: Doc): string[] {
   }
   if (meter.markNames && meter.markNames.length !== (meter.marks ?? []).length)
     errs.push('phrase mark names do not match the marks');
-  errs.push(...formErrors(meter));
+  errs.push(...formErrors(formMeter));
   const spaces = doc.items.filter(isSpace).length;
   if (spaces !== 1) errs.push(`expected exactly one space, found ${spaces}`);
   const ids = new Set<string>();
@@ -305,6 +308,20 @@ export function checkInvariants(doc: Doc): string[] {
   const total = doc.items.reduce((a, x) => a + x.n, 0);
   if (total !== TS) errs.push(`sum ${total} != total pulses ${TS}`);
   return errs;
+}
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+/** The meter with, at every beat, a pulse wherever any layer has one. */
+function unionMeter(doc: Doc): Meter {
+  if (!doc.layers) return doc.meter;
+  const subs = doc.layers.map((l) => l.body?.subdivision).filter((s) => !!s);
+  const subdivision = doc.meter.subdivision.map((d, b) =>
+    subs.reduce((m, s) => {
+      const e = s[b] ?? 1;
+      return (m * e) / gcd(m, e);
+    }, d),
+  );
+  return { ...doc.meter, subdivision };
 }
 
 export function assertValid(doc: Doc): Doc {

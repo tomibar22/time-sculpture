@@ -12,11 +12,14 @@ import {
   strokeStarts,
   melodyOf,
   melodyOver,
+  allLayers,
+  ceilPulse,
+  focusedLayer,
 } from '../engine';
-import type { Meter, PulseNote, Span } from '../engine';
+import type { Doc, Meter, PulseNote, Span } from '../engine';
 import { useDocStore, useUiStore } from '../state/store';
 import { audioNow, ensureAudio } from './context';
-import { playClick, playArrival, playGroup, playHidden, playPicked, playPitch } from './voices';
+import { playClick, playArrival, playHidden, playPicked, playPitch, voiceOf } from './voices';
 
 /**
  * Lookahead scheduler. It walks beat-time T (not pulse indices), asking the engine for the next
@@ -173,6 +176,76 @@ function arrivesAt(meter: Meter, k: number): boolean {
   return set.has(k);
 }
 
+/** The document whose layers sound (a preview of a fill has none of its own: the piece's). */
+const layersDoc = (doc: Doc): Doc => (doc.layers ? doc : useDocStore.getState().doc);
+
+/**
+ * The layers not in focus, over [a, b) of written time (beats): every group that begins there
+ * (or its strokes, where its notes show) in the layer's voice, and its melody's notes. `at` is the
+ * audio time of a; `span` turns written time into seconds.
+ */
+function others(
+  doc: Doc,
+  a: number,
+  b: number,
+  at: number,
+  span: (a: number, b: number) => number,
+  silent1: boolean,
+): void {
+  const src = layersDoc(doc);
+  if (!src.layers || b <= a + EPS) return;
+  const ui = useUiStore.getState();
+  const focus = focusedLayer(src).id;
+  for (const { layer, doc: view } of allLayers(src)) {
+    if (layer.id === focus || layer.muted) continue;
+    const g = buildGrid(view.meter);
+    const play = voiceOf(layer.voice);
+    const onsets = groupStarts(view);
+    const strokes = ui.stage ? undefined : strokeStarts(view, ui.notes);
+    const sung = ui.stage || ui.melody === 'off' ? undefined : melodyStarts(view.meter);
+    for (let k = ceilPulse(g, a - EPS); k < g.TS && g.times[k]! < b - EPS; k++) {
+      const t0 = g.times[k]!;
+      if (t0 < a - EPS || mutedAt(view.meter, t0) || (silent1 && k === 0)) continue;
+      const when = at + span(a, t0);
+      const dur = span(t0, g.times[k + 1]!);
+      const st = strokes?.get(k);
+      if (st?.length)
+        for (const x of st)
+          play(
+            when + x.off * dur,
+            Math.max(1, x.n),
+            dur * x.n,
+            1,
+            x.first && !!view.accents?.[x.id],
+            x.low,
+          );
+      else {
+        const o = onsets.get(k);
+        if (o) play(when, o.n, span(t0, g.times[k + o.n]!), 1, !!view.accents?.[o.id]);
+      }
+      const note = sung?.get(k);
+      if (note && melodyOver(view, ui.melody, t0 - EPS, t0 + EPS))
+        playPitch(when, note.pitches, span(t0, g.times[note.kb]!), 1);
+    }
+  }
+}
+
+const groupCache = new WeakMap<Doc, Map<number, { n: number; id: string }>>();
+/** A layer's sounding groups by the pulse they begin on. */
+function groupStarts(view: Doc): Map<number, { n: number; id: string }> {
+  let m = groupCache.get(view);
+  if (!m) {
+    m = new Map();
+    let k = 0;
+    for (const x of view.items) {
+      if (x.kind === 'sound') m.set(k, { n: x.n, id: x.id });
+      k += x.n;
+    }
+    groupCache.set(view, m);
+  }
+  return m;
+}
+
 function schedule(): void {
   if (endAt !== null) return;
   const ui = useUiStore.getState();
@@ -195,6 +268,8 @@ function schedule(): void {
     const ev = nextPulse(doc, T);
     // the end of this stretch: finish it, then go on to the next one (back to 1 after the last)
     if (T >= s.b - EPS || ev.t0 >= s.b - EPS || ev.t0 < T - EPS) {
+      // what the other layers still play before the stretch ends
+      if (sound === 'all' && !hushedNow() && s.b > T + EPS) others(doc, T, s.b, next, span, false);
       next += Math.max(0, span(T, s.b));
       // the arrival (Doc.arrival): the end of the piece is the 1 it lands on, a deep stroke there
       if (
@@ -240,6 +315,7 @@ function schedule(): void {
       T = plan[seg]!.a;
       continue;
     }
+    const T0 = T;
     if (ev.t0 > T + EPS) {
       next += span(T, ev.t0);
       T = ev.t0;
@@ -282,7 +358,11 @@ function schedule(): void {
     // the notation layer: where notes are shown, a group plays its own strokes and drums
     // (a half-pulse stroke begins in the middle of its pulse)
     const strokes = ui.stage ? undefined : strokeStarts(doc, ui.notes).get(ev.k);
-    if (sound === 'all' && !hush && !muted && !silent1) {
+    const layer = focusedLayer(layersDoc(doc));
+    const playGroup = voiceOf(layer.voice);
+    // the other layers of tiles, each in its own voice, over this pulse of the layer in focus
+    if (sound === 'all' && !hush) others(doc, T0, ev.t1, next - span(T0, ev.t0), span, silent1);
+    if (sound === 'all' && !hush && !muted && !silent1 && !layer.muted) {
       if (strokes?.length)
         for (const st of strokes)
           playGroup(

@@ -1,3 +1,4 @@
+import { layered } from '../layers';
 import { formOf, refitForm, withForm } from '../form';
 import {
   buildGrid,
@@ -97,12 +98,7 @@ export function setSubdivision(doc: Doc, beats: Iterable<number>, d: number): Op
  * beats in between get `fill`). Item sizes are kept and the space absorbs the difference. If the
  * piece becomes too short, groups next to the space are removed (start side first).
  */
-export function resizeMeter(
-  doc: Doc,
-  beatsPerCycle: number,
-  cycles: number,
-  fill: number,
-): OpResult {
+function resizeMeterPlain(doc: Doc, beatsPerCycle: number, cycles: number, fill: number): OpResult {
   if (
     beatsPerCycle < MIN_BEATS ||
     beatsPerCycle > MAX_BEATS ||
@@ -236,7 +232,7 @@ export function hasMarkAt(doc: Doc, k: number): boolean {
  * silence (reported in `created`). Every line break, mark, modulation and repeat moves with the
  * music.
  */
-export function prependBars(doc: Doc, n: number): OpResult {
+function prependBarsPlain(doc: Doc, n: number): OpResult {
   const { meter } = doc;
   const B = meter.beatsPerCycle;
   if (!Number.isInteger(n) || n < 1) return { doc, report: fail('out-of-range') };
@@ -288,7 +284,7 @@ export function prependBars(doc: Doc, n: number): OpResult {
  * time and now leads into them, so the new end is the landing. Open space the piece had becomes
  * silence (reported in `created`). Line breaks, marks, modulations and repeats stay put.
  */
-export function appendBars(doc: Doc, n: number): OpResult {
+function appendBarsPlain(doc: Doc, n: number): OpResult {
   const { meter } = doc;
   if (!Number.isInteger(n) || n < 1) return { doc, report: fail('out-of-range') };
   const free = isFree(meter);
@@ -325,3 +321,12 @@ export function appendBars(doc: Doc, n: number): OpResult {
     report: report({ created }),
   };
 }
+
+/** resizeMeter, for every layer of tiles (engine/layers.ts). */
+export const resizeMeter = layered(resizeMeterPlain);
+
+/** prependBars, for every layer of tiles (engine/layers.ts). */
+export const prependBars = layered(prependBarsPlain);
+
+/** appendBars, for every layer of tiles (engine/layers.ts). */
+export const appendBars = layered(appendBarsPlain);

@@ -25,12 +25,35 @@ import {
   melodyOf,
 } from '../engine';
 import { decodeShare, encodeShare, fromSaved, toSaved } from './serialize';
+import { add, addLayer, carryLayers, checkInvariants, focusOf, layerView } from '../engine';
 
 // 4 beats × 2 cycles; beat 2 is 3:1, beat 5 is 2:1, the rest 4:1 (29 pulses)
 const doc = docFrom(makeMeter(4, 2, [4, 3, 4, 4, 2, 4, 4, 4]), [[2], 3, '|', 5, 2]);
 const settings = { tempo: 96, perRow: 2 };
 
 describe('the Time Sculpture file (v2)', () => {
+  it('keeps layers of tiles, each with its own subdivision, whichever is in focus', () => {
+    let d = addLayer(doc, 3, 'click', 'Clave').doc;
+    d = carryLayers(d, add(d, 5, 'sound', 'start').doc);
+    d = setChord(d, d.items[0]!.id, 'G7');
+    const f = toSaved(d, 'Phrase', settings);
+    // the first layer is the piece's own fields, as without layers
+    expect(f.subdivision).toEqual([4, 3, 4, 4, 2, 4, 4, 4]);
+    expect(f.layers).toHaveLength(2);
+    expect(f.layers![1]).toMatchObject({
+      name: 'Clave',
+      voice: 'click',
+      subdivision: [3, 3, 3, 3, 3, 3, 3, 3],
+    });
+    const back = fromSaved(JSON.parse(JSON.stringify(f))).doc;
+    expect(checkInvariants(back)).toEqual([]);
+    expect(focusOf(back)).toBe(0);
+    const two = layerView(back, 1);
+    expect(two.items.filter((x) => x.kind === 'sound').map((x) => x.n)).toEqual([5]);
+    expect(two.chords).toEqual({ g1: 'G7' });
+    expect(toSaved(back, 'Phrase', settings)).toEqual(f);
+  });
+
   it('keeps section ends (double bar lines)', () => {
     const d = toggleDoubleBar(doc, 15).doc;
     const f = toSaved(d, 'Phrase', settings);

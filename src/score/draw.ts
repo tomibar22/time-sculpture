@@ -9,6 +9,12 @@ import {
   isSpace,
   passesLabel,
   startOf,
+  buildGrid,
+  ceilPulse,
+  layerOnsets,
+  layerView,
+  layersOf,
+  focusOf,
 } from '../engine';
 import type { ClickPattern, Doc, ItemId, StaffGuides } from '../engine';
 import { inkFor, tileColor } from './colors';
@@ -28,6 +34,8 @@ import {
   rowTop,
   rowX,
   segments,
+  stripY,
+  STRIP_TILE,
   tileY,
   TOTAL_H,
   totalsY,
@@ -940,6 +948,7 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     P,
   );
   drawTotals(c, g, doc, P, s.reveal ?? null);
+  if (g.above.length || g.below.length) drawLayerStrips(c, g, s, P);
   if (s.outline?.length) drawOutline(c, g, s.outline, (doc.meter.totals ?? []).length, P);
 
   drawForm(c, g, doc, P);
@@ -977,6 +986,91 @@ export function drawScore(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: 
     c.fillStyle = end && s.stage ? P.land : P.fg;
     c.fillRect(p.x - w / 2, ty - (s.stage ? 8 : 4), w, L.tileH + (s.stage ? 16 : 8));
   }
+}
+
+/**
+ * The other layers of tiles (engine/layers.ts) as strips, each in its place around the layer in
+ * focus: a quiet bed, the layer's own pulse ticks under it (beat ticks taller, bar lines red), its
+ * tiles in their colours with their sizes, the one sounding now ringed. A muted layer is faint.
+ * A small number in the left gutter says which layer it is; a tap there or on the strip puts
+ * that layer in focus (Score.tsx).
+ */
+function drawLayerStrips(c: CanvasRenderingContext2D, g: Geo, s: DrawState, P: Palette): void {
+  const doc = s.doc;
+  const layers = layersOf(doc);
+  const bm = barMap(doc.meter);
+  for (const k of [...g.above, ...g.below]) {
+    const view = layerView(doc, k);
+    const vg = buildGrid(view.meter);
+    const onsets = layerOnsets(view);
+    const muted = !!layers[k]?.muted;
+    for (let r = 0; r < g.R; r++) {
+      if (s.view && (blockTop(g, r) - 40 > s.view.y1 || blockTop(g, r + 1) + 40 < s.view.y0))
+        continue;
+      const y = stripY(g, r, k)!;
+      const row = g.rows[r]!;
+      const end = row.b0 + row.nb;
+      const xa = rowX(row, row.b0);
+      const xb = rowX(row, end);
+      c.globalAlpha = 1;
+      c.fillStyle = P.soft;
+      rr(c, xa, y, xb - xa, STRIP_TILE, 6);
+      c.fill();
+      // its pulses: a tick under the strip where each begins
+      const k0 = ceilPulse(vg, row.b0 - EPS_D);
+      const dense = (row.pw ?? row.bw) / Math.max(...view.meter.subdivision) < 3;
+      for (let p = k0; p <= vg.TS && vg.times[p]! <= end + EPS_D; p++) {
+        const t = vg.times[p]!;
+        const onBeat = Math.abs(t - Math.round(t)) < EPS_D;
+        if (!onBeat && dense) continue;
+        const b = Math.round(t);
+        const bar = onBeat && (b >= bm.NB || (bm.beatInBar[b] ?? 0) === 0);
+        c.fillStyle = bar ? P.land : onBeat ? P.muted : P.faint;
+        const x = rowX(row, t);
+        c.fillRect(x - 0.5, y + STRIP_TILE + 1, 1, bar ? 5 : onBeat ? 4 : 2.5);
+      }
+      c.globalAlpha = muted ? 0.3 : 0.92;
+      for (const o of onsets) {
+        if (o.t1 <= row.b0 + EPS_D || o.t0 >= end - EPS_D) continue;
+        const x0 = rowX(row, Math.max(o.t0, row.b0));
+        const x1 = rowX(row, Math.min(o.t1, end));
+        const col = tileColor(o.n, view.colors?.[o.id]);
+        c.fillStyle = col;
+        rr(c, x0 + 1, y, Math.max(2, x1 - x0 - 2), STRIP_TILE, 5);
+        c.fill();
+        if (o.t0 >= row.b0 - EPS_D && x1 - x0 >= 14) {
+          c.fillStyle = inkFor(col);
+          c.font = `600 11px ${MONO}`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(String(o.n), x0 + Math.min(x1 - x0, 28) / 2, y + STRIP_TILE / 2 + 0.5);
+        }
+        if (s.playhead !== null && s.playhead >= o.t0 - EPS_D && s.playhead < o.t1 - EPS_D) {
+          c.globalAlpha = 1;
+          c.strokeStyle = P.fg;
+          c.lineWidth = 1.5;
+          rr(c, x0 + 1, y, Math.max(2, x1 - x0 - 2), STRIP_TILE, 5);
+          c.stroke();
+          c.globalAlpha = muted ? 0.3 : 0.92;
+        }
+      }
+      c.globalAlpha = 1;
+      // which layer this is, in the gutter
+      c.fillStyle = P.faint;
+      c.font = `600 10px ${MONO}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(k + 1), L.margin / 2, y + STRIP_TILE / 2 + 0.5);
+    }
+  }
+  // the layer in focus says its number too, in the accent colour
+  const f = focusOf(doc);
+  c.fillStyle = P.accent;
+  c.font = `700 10px ${MONO}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (let r = 0; r < g.R; r++) c.fillText(String(f + 1), L.margin / 2, tileY(g, r) + L.tileH / 2);
+  c.textBaseline = 'alphabetic';
 }
 
 /**

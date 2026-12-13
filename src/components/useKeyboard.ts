@@ -1,3 +1,4 @@
+import { focusLayerAt } from '../state/layers';
 import { toggleOutline } from '../state/outline';
 import { copyNotes, pasteNotes, toggleMelodyInput, writeNote } from '../state/melody';
 import { melodyKey } from './melodyKeys';
@@ -252,6 +253,10 @@ export function useKeyboard() {
         // ⌥F: while playing, follow the music or stay put
         if (e.code === 'KeyF' && !mod && !e.shiftKey)
           return void (e.preventDefault(), toggleFollow());
+        // ⌥1 … ⌥6: that layer of tiles in focus
+        const dg = /^Digit([1-9])$/.exec(e.code);
+        if (dg && !mod && !e.shiftKey)
+          return void (e.preventDefault(), focusLayerAt(Number(dg[1]) - 1));
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
           const dir = e.key === 'ArrowLeft' ? -1 : 1;

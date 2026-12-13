@@ -1,6 +1,6 @@
-import { freqOf, midiOf, parsePitch, pitchLevel } from '../engine';
+import { focusedLayer, freqOf, midiOf, parsePitch, pitchLevel } from '../engine';
 import type { ClickKind } from '../engine';
-import { mixGain, useUiStore } from '../state/store';
+import { mixGain, useDocStore, useUiStore } from '../state/store';
 import type { MixChannel } from '../state/store';
 import { audioNow, ensureAudio, noise, sine, tone } from './context';
 
@@ -120,6 +120,38 @@ export function playGroup(
 }
 
 /**
+ * A tile of a click layer (engine/layers.ts; user request: another layer of tiles in a sound of
+ * its own, digital, like a metronome's click, clear but never sharp). A short sine blip that
+ * falls a little, with a breath of its octave at the attack; long tiles are lower and a little
+ * rounder, short ones higher (two octaves from 1 to 16, like the drum's tek → dum), all of it
+ * under 1.8 kHz and soft at the attack so it does not hurt. On the Click tiles fader.
+ */
+export function playTock(
+  t: number,
+  n: number,
+  seconds = 0.3,
+  level = 1,
+  accent = false,
+  /** The low stroke of the notation layer: a fourth lower. */
+  low = false,
+): void {
+  level *= vol('tock');
+  if (level <= 0) return;
+  const x = Math.log(Math.min(16, Math.max(1, n))) / Math.log(16);
+  const f = 1760 * Math.pow(0.25, x) * (low ? 0.75 : 1);
+  const ring = Math.min(0.16, Math.max(0.045, seconds * 0.35)) * (0.8 + 0.6 * x);
+  if (accent) {
+    level *= 1.3;
+    tone(t, 'sine', f / 2, 0.12 * level, ring * 1.6, f * 0.42);
+  }
+  tone(t, 'sine', f, 0.11 * level, ring, f * 0.94);
+  tone(t, 'triangle', f * 2, 0.022 * level, 0.012);
+}
+
+/** How a layer's tiles sound (engine/layers.ts `LayerVoice`). */
+export const voiceOf = (voice: 'drum' | 'click') => (voice === 'click' ? playTock : playGroup);
+
+/**
  * A sung stroke of the pitched layer (docs/pitch-layer.md): each pitch a plain, gentle sine
  * (user request: clear, basic, never harsh), levelled across the registers (`pitchLevel`), a
  * chord shared out so it is no louder than a single note. `seconds` is how long the stroke
@@ -148,13 +180,14 @@ export const ui = {
   snap() {},
   add(n: number) {
     const t = now();
-    // writing a group plays its stroke, a little softer than in playback
-    if (t >= 0) playGroup(t, n, 0.3, 0.6);
+    // writing a group plays its stroke (in its layer's voice), a little softer than in playback
+    if (t >= 0) voiceOf(focusedLayer(useDocStore.getState().doc).voice)(t, n, 0.3, 0.6);
   },
   /** A stroke whose drum was just changed: heard on that drum. */
   stroke(n: number, low: boolean) {
     const t = now();
-    if (t >= 0) playGroup(t, n, 0.3, 0.6, false, low);
+    const play = voiceOf(focusedLayer(useDocStore.getState().doc).voice);
+    if (t >= 0) play(t, n, 0.3, 0.6, false, low);
   },
   /** A note just written or changed (the pitched layer): heard softly, as typing a size is. */
   pitch(names: readonly string[]) {

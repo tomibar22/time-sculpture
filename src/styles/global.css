@@ -5648,3 +5648,194 @@ button.color-swatch[aria-pressed='true'] {
 .stage .line-follow {
   display: none;
 }
+
+/* ---------------------------------------------------------------- layers of tiles */
+.layers {
+  position: relative;
+  display: inline-flex;
+}
+.layers-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(380px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 12px 40px rgb(0 0 0 / 0.22),
+    0 2px 8px rgb(0 0 0 / 0.1);
+  animation: ctx-in 0.12s ease-out;
+  font-size: 0.86rem;
+}
+.layers-pop button {
+  font-size: 0.86rem;
+}
+.zoom .layers-pop button[aria-pressed='true'] {
+  color: inherit;
+  background: transparent;
+}
+.layer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.layer-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 8px 6px 4px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  background: var(--soft);
+}
+.layer-row.focus {
+  border-color: var(--accent);
+  background: var(--card);
+}
+.layer-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch);
+  padding: 0 6px;
+  background: transparent;
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.layer-num {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--line);
+  color: var(--fg);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.layer-row.focus .layer-num {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.layer-row.muted .layer-what {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+input.layer-name {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  border-radius: 0;
+  padding: 4px 2px;
+}
+.layer-tools {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding-left: 38px;
+}
+.layer-tools .icon {
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 1rem;
+}
+.segs button[aria-checked='true'] {
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+.layer-row.focus .segs {
+  background: var(--soft);
+}
+.layer-voice button {
+  min-height: 36px;
+}
+.layer-remove {
+  position: relative;
+}
+.layer-remove.asked {
+  color: var(--land);
+}
+.layer-ask {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  font-weight: 800;
+}
+.layer-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.layer-add-lbl {
+  font-weight: 700;
+  color: var(--muted);
+}
+.layer-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.layer-ratios {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.layer-ratios button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  font-family: var(--f-mono);
+}
+.layer-add-btn {
+  min-height: 44px;
+  padding: 0 16px;
+}
+@media (max-width: 560px) {
+  .layers-pop {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 60px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layers-pop {
+    animation: none;
+  }
+}
+
+/* phones: the score's head has no room; the layers are in the settings (and the strips) */
+.layers-field {
+  display: none;
+}
+@media (max-width: 560px) {
+  .zoom .layers {
+    display: none;
+  }
+  .layers-field {
+    display: flex;
+  }
+}

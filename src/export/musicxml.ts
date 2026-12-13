@@ -13,6 +13,7 @@ import {
   hasHalves,
   strokesOf,
   voltaRepeat,
+  canonical,
 } from '../engine';
 import type { Doc, Pitch, StaffNote } from '../engine';
 
@@ -156,7 +157,9 @@ function beatPieces(v: Voice, first: number, d: number): Piece[] {
 
 const CLEF_XML = { treble: '<sign>G</sign><line>2</line>', bass: '<sign>F</sign><line>4</line>' };
 
-export function musicXml(doc: Doc, title: string, tempo: number): string {
+export function musicXml(doc0: Doc, title: string, tempo: number): string {
+  // the first layer of tiles (the others are not written yet)
+  const doc = canonical(doc0);
   const grid = buildGrid(doc.meter);
   const bm = barMap(doc.meter);
   const sd = doc.meter.subdivision;

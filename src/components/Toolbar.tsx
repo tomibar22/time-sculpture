@@ -1,3 +1,4 @@
+import { LayersButton } from './Layers';
 import { MAX_BEATS, MAX_CYCLES, MIN_BEATS, MIN_CYCLES, meterSummary } from '../engine';
 import { announce, setMeter } from '../state/actions';
 import { ui as sfx } from '../audio/voices';
@@ -101,6 +102,10 @@ export function Toolbar() {
           <RowsControl />
         </div>
         <ScoreViewField />
+        <div className="field layers-field">
+          <span>Layers of tiles</span>
+          <LayersButton text />
+        </div>
         <FollowField />
         <div className="field wrap-field">
           <span id="lbl-move">Dragging moves by</span>

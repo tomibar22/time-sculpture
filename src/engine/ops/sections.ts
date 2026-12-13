@@ -1,3 +1,4 @@
+import { layered } from '../layers';
 import { buildGrid, EPS, MAX_BEATS, MAX_CYCLES, MAX_SUBDIVISION, MIN_SUBDIVISION } from '../grid';
 import { formOf, withForm } from '../form';
 import { groupSum, spaceIndex, syncSpace, withBreaks, withMarks, withRowSizes } from '../doc';
@@ -105,7 +106,7 @@ export function setMainBarSize(doc: Doc, beatsPerBar: number): OpResult {
  * Item sizes are kept and the open space absorbs the difference; if the piece gets too short,
  * groups next to the space are removed.
  */
-export function resizeBeats(doc: Doc, delta: number, fill: number): OpResult {
+function resizeBeatsPlain(doc: Doc, delta: number, fill: number): OpResult {
   const { meter } = doc;
   const NB = meter.subdivision.length;
   const map = barMap(meter);
@@ -176,3 +177,6 @@ export function resizeBeats(doc: Doc, delta: number, fill: number): OpResult {
     report: report({ removed }),
   };
 }
+
+/** resizeBeats, for every layer of tiles (engine/layers.ts). */
+export const resizeBeats = layered(resizeBeatsPlain);

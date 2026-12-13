@@ -1516,6 +1516,48 @@ extra)` levels totals and outline together (totals' indices first); `drawOutline
   channel 10, high `HIGH_DRUM` 62 (mute high conga), low `LOW_DRUM` 64 (low conga), accent
   velocity 124 on the first stroke; pieces without strokes export as before.
 
+### Layers of tiles (user request: more than one line of tiles, a subdivision each; engine/layers.ts)
+
+- **One layer in focus, the others waiting**: a layer's **body** (`LayerBody`) is its
+  subdivision, items, nextId, chords, colours, accents, strokes, arrival, melody, melodyStaves,
+  staves, tied, barTied. The focused layer's body *is* the document's own fields, so every op,
+  the caret, Fill / Land / Vary and the staves work on it unchanged; the others wait in
+  `doc.layers[k].body` (`doc.focus` = which; no `layers` = one layer). `focusLayer` swaps bodies;
+  `canonical` = layer 1 in focus (what is saved). Shared: bars, metre, sections, repeats, marks,
+  breaks, mutes, keys / clefs, row sizes. So a drum or melody staff always belongs to one tile
+  layer (the hierarchy the user proposed).
+- **Length changes reach every layer**: `insertBars`, `removeBars`, `prependBars`, `appendBars`,
+  `resizeMeter`, `resizeBeats` are wrapped with `layered()` (the op runs on each layer's view with
+  the same arguments). Plain ops drop `layers` (they build docs from fields they know): the
+  store's `commit` carries them (`carryLayers`, fitting bodies at the end if a length changed
+  without saying where, `fitBody`), and carries chords / colours / strokes … only when the focus
+  did not change (ids are per layer). `run()` keeps `layers` past `joinRests`.
+- Focus is not an edit: `useDocStore.view(doc)` replaces the doc keeping the history (every undo
+  step holds its own focus). state/layers.ts: `focusLayerAt(k, t)` (lets go of selection,
+  panels, writing; caret to the nearest pulse), `addTileLayer(d)` (empty, every beat d:1, voice
+  click, in focus), remove / rename / voice / mute / move. Keys **⌥1–⌥6**.
+- **Drawn**: other layers are strips (`STRIP_H` 30, tiles `STRIP_TILE` 20, their own pulse ticks,
+  bar ticks red, sizes, the sounding one ringed, muted = faint) in layer order around the focused
+  one: earlier layers above the row's staves (`g.above`), later ones under the band
+  (`g.below`); numbers in the left gutter (the focused one in the accent). `stripY`,
+  `stripAt`, hit zone `'layer'` (a tap focuses that layer there). `rowTop`, `melY`, `totalsY`
+  include the strips. Score's `activeDoc` gives a preview the piece's layers.
+- **Heard**: every layer, its own voice (`Layer.voice` 'drum' | 'click'; `voiceOf`), muted ones
+  not: the player walks the focused grid and calls `others(…)` for the other layers' onsets /
+  strokes / melody in each step. `playTock` (voices.ts): a soft digital click, 1760 Hz for a 1
+  down two octaves to 16, under 1.8 kHz, short; fader **Click tiles** (`mix.tock`, shown when a
+  click layer exists).
+- UI: `LayersButton` (components/Layers.tsx) in the zoom group (`data-testid="layers"`, badge =
+  focused layer); on phones it is in the settings instead (`layers-field`), one panel rendered
+  (`text === phone`). Panel: rows (number + ratios + tiles = focus button `layer-N`, name field,
+  Drum | Click, mute, ↑ ↓, remove asks twice), then "A new layer, each beat in 2…8" + Add
+  (`add-layer`; closes the panel and the settings).
+- File: `layers` (docs/file-format.md); the first layer is the piece's own fields, so older
+  readers see layer 1. Exports (PDF prints the strips of `canonical`; MusicXML / MIDI: layer 1
+  only for now). e2e `layers.spec.ts`, unit `layers.test.ts`.
+- Next (not built): MusicXML / MIDI parts per layer; the outline / Land reading other layers;
+  solo; per-layer volume.
+
 ### The melody's staff (the pitched layer; docs/pitch-layer.md)
 
 - **Its own voice** (Tomer's decision: like another instrument's staff, independent of the

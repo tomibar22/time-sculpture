@@ -77,7 +77,9 @@ export async function renderSheet(input: SheetInput): Promise<HTMLCanvasElement[
     document.fonts?.load(FONT.mono),
     loadMusicFont(),
   ]);
-  const { doc, title } = input;
+  const { title } = input;
+  // printed with the first layer in focus (the others as strips, in their order)
+  const doc = E.canonical(input.doc);
   const P = PRINT_PALETTE;
   const contentW = PAGE.w - 2 * M.x;
   const scale = contentW / SCORE_W;

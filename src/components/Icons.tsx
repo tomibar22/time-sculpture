@@ -61,6 +61,26 @@ export const LineViewIcon = () => (
     <path d="M4 9.5 1.5 12 4 14.5M20 9.5l2.5 2.5-2.5 2.5" />
   </svg>
 );
+/** Layers of tiles: three rows of tiles, the middle one in focus. */
+export const LayersIcon = () => (
+  <svg {...base}>
+    <path d="M4 6h5M12 6h8" strokeWidth="1.6" opacity="0.55" />
+    <rect x="3.5" y="9.5" width="17" height="5" rx="1.5" />
+    <path d="M11 9.5v5" />
+    <path d="M4 18h3M10 18h4M17 18h3" strokeWidth="1.6" opacity="0.55" />
+  </svg>
+);
+/** A speaker; crossed out when what it is for is not heard. */
+export const SpeakerIcon = ({ off = false }: { off?: boolean }) => (
+  <svg {...base}>
+    <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" />
+    {off ? (
+      <path d="m16 9.5 5 5M21 9.5l-5 5" />
+    ) : (
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    )}
+  </svg>
+);
 /** A playhead with the music moving past it: the score follows what plays. */
 export const FollowIcon = () => (
   <svg {...base}>
