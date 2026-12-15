@@ -480,6 +480,14 @@ export function reportPlace(r: Report, ids: readonly ItemId[]): void {
 /* ------------------------------------------------------------------ meter */
 
 export function setMeter(beats: number, cycles: number): void {
+  const d0 = doc();
+  const more = cycles - d0.meter.cycles;
+  // more bars, same bar size: they go at the end (user request), nothing written moves
+  if (more > 0 && beats === d0.meter.beatsPerCycle) {
+    const r = E.appendBars(d0, more);
+    if (!run(r, { label: `+${plural(more, 'bar')}`, select: 'keep', quiet: true })) return;
+    return announce(`${plural(cycles, 'bar')}, the new ones at the end`);
+  }
   const r = E.resizeMeter(doc(), beats, cycles, uiState().brush);
   if (!run(r, { label: `${beats} beats × ${cycles}`, select: 'keep', quiet: true })) return;
   if (r.report.removed.length)

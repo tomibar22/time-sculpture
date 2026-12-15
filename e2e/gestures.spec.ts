@@ -159,3 +159,10 @@ test('meter steppers', async ({ page }) => {
   await expect(page.getByTestId('beats-value')).toHaveText('5');
   await expect(page.getByTestId('status')).toContainText('40 pulses');
 });
+
+test('More bars adds them at the end; nothing written moves', async ({ page }) => {
+  await openSetup(page);
+  await page.getByRole('button', { name: 'More bars' }).click();
+  await expect(page.getByTestId('status')).toContainText('48 pulses');
+  await expectSeq(page, '(2) 3 3 2 (9) 3 (1) 3 2 4 │ ·');
+});
