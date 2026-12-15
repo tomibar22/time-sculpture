@@ -148,7 +148,7 @@ test('keyboard: split, remove, undo', async ({ page }) => {
   await page.keyboard.press('s');
   await expectSeq(page, '(2) 2 1 3 2 │ 3 (1) 3 2 4');
   await page.keyboard.press('Delete');
-  await expectSeq(page, '(2) 3 2 │ 3 (1) 3 2 4');
+  await expectSeq(page, '(5) 3 2 │ 3 (1) 3 2 4');
   await page.keyboard.press('z');
   await expectSeq(page, '(2) 2 1 3 2 │ 3 (1) 3 2 4');
 });

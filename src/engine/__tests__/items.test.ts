@@ -82,9 +82,11 @@ describe('duplicate / remove / toggle', () => {
     expect(duplicate(sample(), ['g2', 'g3']).report.reason).toBe('no-room');
   });
 
-  it('removes and grows the space', () => {
+  it('removes in place: the other groups keep their time', () => {
     const r = remove(sample(), ['g1', 'g9']);
-    expect(show(r.doc)).toBe('3 3 2 open 9 3 (1) 3 2');
+    expect(show(r.doc)).toBe('(2) 3 3 2 open 3 3 (1) 3 2 (4)');
+    // next to the open space, the emptied time joins it
+    expect(show(remove(sample(), ['g4']).doc)).toBe('(2) 3 3 open 5 3 (1) 3 2 4');
     expect(remove(sample(), []).report.ok).toBe(false);
   });
 

@@ -1,5 +1,5 @@
 import { buildGrid } from '../grid';
-import { freePulses, group, isSpace, mintIds, spaceIndex, withItems } from '../doc';
+import { freePulses, group, isSpace, joinRests, mintIds, spaceIndex, withItems } from '../doc';
 import { fail, report } from '../report';
 import { isContiguous, selectedIndices } from '../selection';
 import { sampleTiling } from '../count';
@@ -73,9 +73,13 @@ export function remove(doc: Doc, ids: Iterable<ItemId>): OpResult {
   const idx = selectedIndices(doc.items, ids);
   if (!idx.length) return same(doc, 'nothing-selected');
   const set = new Set(idx);
-  const items = doc.items.filter((_, i) => !set.has(i));
+  // the time a removed group held is left empty: every other group keeps its place (user
+  // request); empty time next to the open space joins it
+  const items = doc.items.map((x, i) =>
+    set.has(i) && !isSpace(x) ? { ...x, kind: 'rest' as const } : x,
+  );
   return {
-    doc: withItems(doc, items),
+    doc: joinRests(withItems(doc, items)),
     report: report({ removed: idx.map((i) => doc.items[i]!.id) }),
   };
 }

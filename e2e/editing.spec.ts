@@ -136,9 +136,10 @@ test('Backspace and Delete remove beside the caret', async ({ page }) => {
   const s = await score(page);
   await tap(page, at(s, P(5)));
   await page.keyboard.press('Backspace');
-  await expectSeq(page, '(2) 3 2 │ 3 (1) 3 2 4');
+  // nothing moves: the 3's time is empty now
+  await expectSeq(page, '(5) 3 2 │ 3 (1) 3 2 4');
   await page.keyboard.press('Delete');
-  await expectSeq(page, '(2) 2 │ 3 (1) 3 2 4');
+  await expectSeq(page, '(8) 2 │ 3 (1) 3 2 4');
 });
 
 test('copy a group and paste it at the start of the ending', async ({ page }) => {
@@ -156,10 +157,10 @@ test('cut and paste moves a phrase', async ({ page }) => {
   await page.keyboard.press('Shift+ArrowRight');
   await expect(page.getByTestId('selname')).toContainText('2 selected');
   await page.keyboard.press('ControlOrMeta+x');
-  await expectSeq(page, '(2) 2 │ 3 (1) 3 2 4');
+  await expectSeq(page, '(8) 2 │ 3 (1) 3 2 4');
   await page.keyboard.press('End');
   await page.keyboard.press('ControlOrMeta+v');
-  await expectSeq(page, '(2) 2 │ 3 (1) 3 2 4 3 3');
+  await expectSeq(page, '(8) 2 │ 3 (1) 3 2 4 3 3');
 });
 
 test('Shift+arrows select pulses like text; typing fills the selection', async ({ page }) => {

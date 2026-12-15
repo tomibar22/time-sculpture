@@ -120,7 +120,10 @@ Report: `ok, reason?, moved, shortened, covered, created, removed, startsMoved, 
 - `reshapeLine(leftId, leftSize)` — pair keeps its total, each side ≥ 1.
 - `stretchEdge(id, size)` — group touching the space grows into it / shrinks back.
 - `split` (ceil/floor), `merge` (contiguous ≥ 2; rest only if all rests), `duplicate` (needs room;
-  copies go after the last selected), `remove`, `toggleKind` (any sound → all rest, else all sound).
+  copies go after the last selected), `remove` (**in place**, user request: the removed groups'
+  time becomes empty, no other group moves; empty time beside the open space joins it.
+  Backspace / Delete at a caret reach across empty time to the tile beyond, and the caret goes
+  to the far edge of the emptied stretch), `toggleKind` (any sound → all rest, else all sound).
 - **`placeAt(ids, s)` / `stepPlace(ids, dir, step)`** (ops/place.ts; the drag and the arrows in
   Pulse / Beat mode, user request: dragging overwrote neighbours): the groups are picked up whole
   and put down with their start at s. Like sorting a list, they go in after every other sound

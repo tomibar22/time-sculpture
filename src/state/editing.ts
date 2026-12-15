@@ -322,6 +322,12 @@ export function deleteAtCaret(dir: -1 | 1): boolean {
     }
     start = e;
   }
+  // empty time beside the caret holds nothing to delete: reach across it to the tile beyond
+  if (d.items[j]?.kind === 'rest' && d.items[j + dir]?.kind === 'sound') {
+    if (dir > 0) start += d.items[j]!.n;
+    j += dir;
+    if (dir < 0) start -= d.items[j]!.n;
+  }
   const x = d.items[j];
   if (!x || E.isSpace(x)) {
     sfx.nope();
@@ -330,7 +336,19 @@ export function deleteAtCaret(dir: -1 | 1): boolean {
   }
   const r = E.remove(d, [x.id]);
   if (run(r, { label: `−${E.describeItem(x)}`, select: 'none', sound: sfx.remove })) {
-    setCaret(E.startOf(r.doc.items, j), { quiet: true });
+    // nothing moved: the group's time is empty now. The caret goes to the far edge of that
+    // empty stretch (its start for Backspace, its end for Delete), so the next press takes
+    // the next tile, as in a text
+    let a = 0;
+    let caret = start;
+    for (const y of r.doc.items) {
+      if (a <= start && start < a + y.n) {
+        caret = dir < 0 ? a : a + y.n;
+        break;
+      }
+      a += y.n;
+    }
+    setCaret(caret, { quiet: true });
     announce(`Deleted ${x.kind === 'rest' ? 'silence' : 'group'} of ${x.n}`);
   }
   return true;
@@ -371,7 +389,7 @@ export function copySelection(cut = false): string | null {
     const first = E.selectedIndices(d.items, s.selection)[0]!;
     const r = E.remove(d, s.selection);
     if (run(r, { label: `cut ${text}`, select: 'none', sound: sfx.remove })) {
-      setCaret(E.startOf(r.doc.items, first), { quiet: true });
+      setCaret(E.startOf(d.items, first), { quiet: true });
       toast(`Cut ${text}`, { undo: true });
     }
   }
