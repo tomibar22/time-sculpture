@@ -1628,6 +1628,7 @@ const KEEPS_SELECTION = [
   '.dock',
   '.ctx',
   '.ctx-back',
+  '.count-in',
   '.toast',
 ].join(',');
 

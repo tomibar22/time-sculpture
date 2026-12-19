@@ -234,6 +234,8 @@ cycle downbeat, beat click, optional soft ticks, a drum stroke per sounding grou
   a tap (finger, so a scroll does not) anywhere that is not the score or a control
   (`KEEPS_SELECTION` in Score.tsx: buttons, fields, dialogs, menus, toolbars, the dock, the
   context menu) runs `escape()`, which collapses the range or the tile selection to a caret.
+  **Stopping playback never lets go of the selection** (user request): the count-in veil
+  (`.count-in`, a tap stops) is in `KEEPS_SELECTION` too.
 - The sequence line under the score is visually hidden (user request); it stays for screen
   readers and as the e2e `sequence` test id.
 
