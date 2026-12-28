@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   CLICK_PATTERN,
+  COUNT_IN_BARS,
   carryAccents,
   carryArrival,
   carryStrokes,
@@ -13,6 +14,7 @@ import {
 import { DEFAULT_PALETTE, isPaletteId, setTilePalette } from '../score/colors';
 import type {
   ClickPattern,
+  CountInBars,
   Doc,
   FillAxis,
   FillSort,
@@ -36,7 +38,7 @@ export type StageSound = 'all' | 'click' | 'off';
 /** Stage settings, remembered on this device between sessions. */
 export interface StagePrefs {
   /** Bars of count-in before the piece starts. */
-  countIn: 0 | 1 | 2;
+  countIn: CountInBars;
   sound: StageSound;
   /** Play the piece again and again, or once (stop when it lands on 1). */
   loop: boolean;
@@ -79,7 +81,7 @@ export interface DevicePrefs {
   /** Fills saved with ♥ (sizes), fitted to any region later; the newest first. */
   motifs: number[][];
   /** Bars counted in before Play in the editor (the stage has its own setting). */
-  countIn: 0 | 1 | 2;
+  countIn: CountInBars;
   /** Practice: are the tiles heard, silent (the click alone), or heard and silent in turn? */
   tiles: TilesMode;
   /** In turn: this many times round with the tiles, then this many with the click alone. */
@@ -182,7 +184,7 @@ function loadPrefs(): Partial<DevicePrefs> {
     if (isPaletteId(p.palette)) out.palette = p.palette;
     if (typeof p.ticks === 'boolean') out.ticks = p.ticks;
     if (typeof p.click === 'boolean') out.click = p.click;
-    if (p.countIn === 0 || p.countIn === 1 || p.countIn === 2) out.countIn = p.countIn;
+    if (p.countIn !== undefined && COUNT_IN_BARS.includes(p.countIn)) out.countIn = p.countIn;
     if (p.tiles === 'on' || p.tiles === 'off' || p.tiles === 'turns') out.tiles = p.tiles;
     const n = (v: unknown) => (Number.isInteger(v) ? Math.max(1, Math.min(8, v as number)) : 1);
     if (p.turns && typeof p.turns === 'object')
@@ -434,8 +436,8 @@ export interface UiState {
   fillAxes: [FillAxis, FillAxis];
   /** Fills saved with ♥ (device preference). */
   motifs: number[][];
-  /** Bars counted in before Play in the editor: off, 1 or 2 (a device preference). */
-  countIn: 0 | 1 | 2;
+  /** Bars counted in before Play in the editor: off, ½, 1 or 2 (a device preference). */
+  countIn: CountInBars;
   /** Practice: the tiles heard, silent, or in turn (device preferences; see DevicePrefs). */
   tiles: TilesMode;
   turns: { on: number; off: number };

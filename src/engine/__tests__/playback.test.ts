@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { docFrom, makeMeter } from '../doc';
-import { nextPulse, pitchForSize } from '../playback';
+import { countInBeats, nextPulse, pitchForSize } from '../playback';
 import { sample } from './helpers';
 
 describe('playback helpers', () => {
@@ -38,5 +38,14 @@ describe('playback helpers', () => {
     const d = docFrom(makeMeter(4, 1, [3, 3, 3, 3]), ['|']);
     // Playhead at t = 0.5 inside beat 0 (3:1): the next pulse is at 2/3
     expect(nextPulse(d, 0.5).t0).toBeCloseTo(2 / 3);
+  });
+
+  it('counts in whole bars, or the second half of one', () => {
+    expect(countInBeats(4, 0)).toEqual([]);
+    expect(countInBeats(4, 0.5)).toEqual([2, 3]);
+    expect(countInBeats(3, 0.5)).toEqual([1, 2]);
+    expect(countInBeats(5, 0.5)).toEqual([2, 3, 4]);
+    expect(countInBeats(3, 1)).toEqual([0, 1, 2]);
+    expect(countInBeats(3, 2)).toEqual([0, 1, 2, 0, 1, 2]);
   });
 });

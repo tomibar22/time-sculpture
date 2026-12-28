@@ -19,6 +19,24 @@ export function pitchForSize(n: number): number {
   return TOP_FREQ * Math.pow(2, -semis / 12);
 }
 
+/** Bars counted in before playing: none, half a bar, one or two. */
+export type CountInBars = 0 | 0.5 | 1 | 2;
+export const COUNT_IN_BARS: readonly CountInBars[] = [0, 0.5, 1, 2];
+/** "off", "½ bar", "1 bar", "2 bars". */
+export const countInLabel = (n: CountInBars) =>
+  n === 0 ? 'off' : n === 0.5 ? '½ bar' : n === 1 ? '1 bar' : '2 bars';
+
+/**
+ * The beats a count-in counts, as places in the bar (0-based), for a bar of `beats`. Half a bar is
+ * its second half, leading to the 1 ("3 4"); a bar of an odd size gives the larger half
+ * (5 → "3 4 5"), so there are always two beats at least to hear the tempo from.
+ */
+export function countInBeats(beats: number, bars: CountInBars): number[] {
+  const n = Math.ceil(beats * bars);
+  const skip = bars === 0.5 ? beats - n : 0;
+  return Array.from({ length: n }, (_, i) => (skip + i) % beats);
+}
+
 export type ClickKind = 'landing' | 'downbeat' | 'beat' | 'tick';
 
 /** One pulse the player is about to sound. */

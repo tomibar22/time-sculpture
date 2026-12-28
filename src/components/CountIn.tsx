@@ -16,11 +16,6 @@ import { ClickPatternSection } from './ClickPattern';
 import { MetronomeIcon } from './Icons';
 import { TempoField, useTapTempo } from './TempoDialog';
 
-const COUNT = [
-  [0, 'Off'],
-  [1, '1 bar'],
-  [2, '2 bars'],
-] as const;
 const TILES: [TilesMode, string][] = [
   ['on', 'Heard'],
   ['off', 'Silent'],
@@ -29,7 +24,7 @@ const TILES: [TilesMode, string][] = [
 
 /**
  * Practice, beside Play: one button (a metronome) opens a small popover with the count-in (off,
- * 1 bar, 2 bars) and whether the tiles are heard, silent (the click alone), or heard and silent
+ * half a bar, 1 bar, 2 bars) and whether the tiles are heard, silent (the click alone), or heard and silent
  * in turn, so many times round each. The button is lit while any of it is on, with the count-in's
  * bars as a small number. Remembered on this device.
  */
@@ -73,7 +68,7 @@ export function PracticeButton() {
     mix: mixed,
   };
   const said = [
-    countIn ? `count-in ${countIn === 1 ? '1 bar' : '2 bars'}` : '',
+    countIn ? `count-in ${E.countInLabel(countIn)}` : '',
     tiles === 'off' ? 'tiles silent' : tiles === 'turns' ? 'tiles in turn' : '',
     pattern ? 'click pattern' : '',
     speeding ? 'speeding up' : '',
@@ -98,7 +93,7 @@ export function PracticeButton() {
         <MetronomeIcon />
         {countIn > 0 && (
           <span className="count-n" aria-hidden="true">
-            {countIn}
+            {countIn === 0.5 ? '½' : countIn}
           </span>
         )}
         {tiles !== 'on' && <span className="count-mute" aria-hidden="true" />}
@@ -146,14 +141,14 @@ export function PracticeButton() {
                 <div className="practice-row">
                   <span id="pr-count">Count-in</span>
                   <div className="segs text" role="group" aria-labelledby="pr-count">
-                    {COUNT.map(([n, label]) => (
+                    {E.COUNT_IN_BARS.map((n) => (
                       <button
                         key={n}
                         type="button"
                         aria-pressed={countIn === n}
                         onClick={() => set({ countIn: n })}
                       >
-                        {label}
+                        {n ? E.countInLabel(n) : 'Off'}
                       </button>
                     ))}
                   </div>

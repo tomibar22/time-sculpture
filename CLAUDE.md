@@ -185,7 +185,8 @@ cycle downbeat, beat click, optional soft ticks, a drum stroke per sounding grou
   components/CountIn.tsx: a metronome; lit when anything is on, a number badge = count-in bars, a
   bar under it = tiles not always heard) opens a small popover (`ui.practiceOpen`, closes on a
   press elsewhere / Esc) with two device prefs:
-  - **Count-in** `ui.countIn` 0/1/2 bars. `startPlayback` counts in the bar where playing begins
+  - **Count-in** `ui.countIn` 0/½/1/2 bars (`CountInBars`, `countInBeats` in engine/playback.ts; half a
+    bar = its second half, "3 4", the larger half of an odd bar; the stage has it too). `startPlayback` counts in the bar where playing begins
     (`barLength`), clicks only, then plays; also before a looped selection; not on a jump while
     playing (ruler tap passes `noCount`). `CountInOverlay`: the page blurred under a veil
     (`.count-in`, z 55), the beat huge in the middle, a dot per beat (accent in the last bar); a
@@ -513,7 +514,7 @@ names = meter.markNames)` carries each name with its mark (callers that move mar
   a red bar at the end.
 - Score follows the playhead: on each new row it scrolls that row near the top (with the row
   before when ≥ 3 rows fit).
-- `ui.stagePrefs` (localStorage `time-sculpture/stage`): `countIn` 0/1/2 bars (main beats,
+- `ui.stagePrefs` (localStorage `time-sculpture/stage`): `countIn` 0/½/1/2 bars (main beats,
   `ui.countdown` drives the big number), `sound` all / click / off, `loop` (off = play once: the
   player schedules a landing click, holds the end 1.6 s, then stops).
 - Controls fade while playing (`.stage.quiet`), a tap brings them back for 2.6 s. Wake lock while

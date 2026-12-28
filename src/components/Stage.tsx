@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { barBeat, barMap } from '../engine';
+import { barBeat, barMap, COUNT_IN_BARS, countInLabel } from '../engine';
 import { togglePlayback } from '../audio/player';
 import { MAX_TEMPO, MIN_TEMPO } from '../state/defaults';
 import {
@@ -13,7 +13,7 @@ import {
   setStagePrefs,
 } from '../state/stage';
 import { useDocStore, useUiStore } from '../state/store';
-import type { StagePrefs, StageSound } from '../state/store';
+import type { StageSound } from '../state/store';
 import { Score } from '../score/Score';
 import { CloseIcon, PlayIcon, StageIcon, StopIcon } from './Icons';
 import { ThemeToggle } from './ThemeToggle';
@@ -24,7 +24,6 @@ const SHOW_MS = 2600;
 /** In a build, a tap this close to the bottom brings the hidden controls back (no step). */
 const BAR_ZONE = 110;
 
-const COUNT_LABEL: Record<StagePrefs['countIn'], string> = { 0: 'off', 1: '1 bar', 2: '2 bars' };
 const SOUND_ORDER: StageSound[] = ['all', 'click', 'off'];
 const SOUND_LABEL: Record<StageSound, string> = { all: 'all', click: 'click only', off: 'silent' };
 
@@ -237,10 +236,15 @@ export function Stage() {
                 className="ghost"
                 title="Bars counted in before the piece starts"
                 onClick={() =>
-                  setStagePrefs({ countIn: ((prefs.countIn + 1) % 3) as StagePrefs['countIn'] })
+                  setStagePrefs({
+                    countIn:
+                      COUNT_IN_BARS[
+                        (COUNT_IN_BARS.indexOf(prefs.countIn) + 1) % COUNT_IN_BARS.length
+                      ]!,
+                  })
                 }
               >
-                Count-in <b>{COUNT_LABEL[prefs.countIn]}</b>
+                Count-in <b>{countInLabel(prefs.countIn)}</b>
               </button>
             )}
             <button

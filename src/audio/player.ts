@@ -4,6 +4,7 @@ import {
   buildGrid,
   nearestPulse,
   clickHeard,
+  countInBeats,
   EPS,
   nextPulse,
   playOrder,
@@ -74,6 +75,8 @@ let barsBegun = false;
 let pulsesHeard = 0;
 let countBar = 0;
 let countBars = 1;
+/** The first beat of the bar that is counted (half a bar begins in its middle). */
+let countSkip = 0;
 let countBeat = 1;
 /** Count-in clicks still to schedule (lazily, so a stop silences the rest). */
 let countClicks: { t: number; kind: 'beat' | 'downbeat' | 'tick' }[] = [];
@@ -395,7 +398,8 @@ function frame(): void {
   const now = audioNow();
   const ui = useUiStore.getState();
   if (countBar) {
-    const i = now < startAt ? Math.max(0, Math.floor((now - countFrom) / countBeat)) : -1;
+    const i =
+      now < startAt ? countSkip + Math.max(0, Math.floor((now - countFrom) / countBeat)) : -1;
     const cd =
       i >= 0
         ? {
@@ -467,18 +471,20 @@ export function startPlayback(
   if (bars) {
     const bar = barAt(meter, T);
     countBar = bar.beats;
-    countBars = bars;
+    countBars = Math.ceil(bars);
     countBeat = 60 / ui.tempo;
     countFrom = next;
     countClicks = [];
-    for (let i = 0; i < bars * countBar; i++) {
+    const beats = countInBeats(countBar, bars);
+    countSkip = beats[0]!;
+    beats.forEach((beat, i) => {
       const t = countFrom + i * countBeat;
-      countClicks.push({ t, kind: i % countBar ? 'beat' : 'downbeat' });
+      countClicks.push({ t, kind: beat ? 'beat' : 'downbeat' });
       // subdivided (editor): the ticks of that beat of the bar being counted
-      const d = !ui.stage && ui.countSub ? (meter.subdivision[bar.start + (i % countBar)] ?? 1) : 1;
+      const d = !ui.stage && ui.countSub ? (meter.subdivision[bar.start + beat] ?? 1) : 1;
       for (let j = 1; j < d; j++) countClicks.push({ t: t + (j / d) * countBeat, kind: 'tick' });
-    }
-    next += bars * countBar * countBeat;
+    });
+    next += beats.length * countBeat;
     startAt = next;
   }
   timer = setInterval(schedule, INTERVAL_MS);

@@ -347,16 +347,16 @@ export function Help() {
             <p>
               <b>Practice</b>: the metronome beside Play opens three pages (Play still starts and
               stops while it is open, so every change is heard at once). On the first, the tempo can
-              be typed or tapped; <b>Count-in</b> (1 or 2 bars) counts the bar in, large in the
-              middle of a softened screen, then plays (a tap on the count stops), and can tick the
-              subdivision too. <b>Tiles</b>: Silent leaves only the click, so the rhythm is yours to
-              play; In turn plays so many times round with the tiles and so many with the click
-              alone (the score goes grey while they are silent). <b>Speed up</b> lets the tempo
-              climb while it plays, so many faster every so many times round, up to a tempo; the
-              piece’s own tempo is not changed, and Stop goes back to it. <b>The 1 silent</b> leaves
-              the piece’s 1 unheard (no click, no stroke on it): feel where it lands. On the Click
-              page, <b>Hidden beat</b> clicks every so many pulses from where playing begins, a
-              larger pulse over the written one (a tihai built of 3s is felt in 3s).
+              be typed or tapped; <b>Count-in</b> (half a bar, 1 or 2 bars) counts the bar in, large
+              in the middle of a softened screen, then plays (a tap on the count stops), and can
+              tick the subdivision too. <b>Tiles</b>: Silent leaves only the click, so the rhythm is
+              yours to play; In turn plays so many times round with the tiles and so many with the
+              click alone (the score goes grey while they are silent). <b>Speed up</b> lets the
+              tempo climb while it plays, so many faster every so many times round, up to a tempo;
+              the piece’s own tempo is not changed, and Stop goes back to it. <b>The 1 silent</b>{' '}
+              leaves the piece’s 1 unheard (no click, no stroke on it): feel where it lands. On the
+              Click page, <b>Hidden beat</b> clicks every so many pulses from where playing begins,
+              a larger pulse over the written one (a tihai built of 3s is felt in 3s).
             </p>
             <p>
               <b>Mix</b>: how loud the drum, the 1 of every bar, the other beats and the subdivision

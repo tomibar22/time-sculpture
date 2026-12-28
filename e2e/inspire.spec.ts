@@ -119,6 +119,25 @@ test('practice: the count-in is set beside Play; the page goes soft and counts, 
   await expect(btn).toContainText('count-in 1 bar');
 });
 
+test('practice: half a bar of count-in counts the second half, 3 4', async ({ page }) => {
+  await page.getByTestId('practice').click();
+  const pop = page.getByRole('dialog', { name: 'Practice' });
+  await pop.getByTestId('practice-tempo').fill('40');
+  await pop.getByRole('button', { name: '½ bar' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('practice')).toContainText('count-in ½ bar');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  const overlay = page.getByTestId('count-overlay');
+  await expect(overlay.locator('.count-in-num')).toHaveText('3');
+  await expect(overlay.locator('.count-in-num')).toHaveText('4');
+  await expect(overlay).toHaveCount(0, { timeout: 4000 });
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+  // remembered on this device
+  await page.reload();
+  await ready(page);
+  await expect(page.getByTestId('practice')).toContainText('count-in ½ bar');
+});
+
 test('practice: the tiles silent, or heard and silent in turn; the score greys when they are', async ({
   page,
 }) => {
